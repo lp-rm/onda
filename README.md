@@ -106,24 +106,6 @@ Onda Live looks for a guide link in each playlist and can detect the standard XM
 
 The app accepts plain and gzip-compressed XMLTV. It matches schedules by the playlist’s `tvg-id` or channel name, shows what’s on now and next, and displays up to 48 hours of upcoming listings in the phone’s local time. [XMLTV format reference](https://github.com/XMLTV/xmltv/blob/master/xmltv.dtd)
 
-## Measure playlist uptime
-
-From the project folder, run the monitor with Node.js. For Xtream Codes, pass a text file with the server URL, username, and password on separate lines. Keep this file outside the repository.
-
-```powershell
-node tools/uptime/run.cjs --credentials-file "$HOME\onda-credentials.txt"
-```
-
-The default run lasts three hours. Once a minute it reloads the playlist and checks **PT: SIC**, **PT: Sport TV 1**, **PT: Da Zone 1**, **PT: TV Cine TOP**, and **PT: Benfica TV**, one at a time. A channel that is absent from the playlist is recorded as skipped. Use `--channel` to override the default list with one or more name matches, `--max-channels` to limit checks, `--hours` to change the duration, or `--help` for all options. For an M3U source, use `--playlist-file` with a local playlist or `--url-file` with a text file containing the playlist URL.
-
-```powershell
-node tools/uptime/run.cjs --credentials-file "$HOME\onda-credentials.txt" --hours 2 --channel "RTP 1" --channel "Sport TV 1"
-```
-
-Each run writes `checks.csv` and a summary under `build/uptime`. Press **Enter** to finish early and write the summary. The monitor can check the last known channel addresses during a playlist outage. The summary calculates uptime from successful checks divided by attempted checks. Skipped checks and missed rounds are listed separately. Each channel check reads a small sample of media, so the report measures delivery at the check times. It cannot detect every interruption between checks.
-
-Reports omit provider URLs and credentials. For a single-connection plan, pause other playback during channel monitoring. To watch while tracking playlist availability, run the monitor with `--max-channels 0` to skip stream checks.
-
 ## Build from source
 
 Install JDK 17 and Android SDK Platform 36. Set `ANDROID_HOME` to your SDK directory, or open this folder in Android Studio and let it configure the SDK. The app runs on Android 7.0 and newer.
