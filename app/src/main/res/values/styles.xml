@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OndaLive.Base" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">#25665B</item>
+        <item name="colorPrimaryDark">#153D37</item>
+        <item name="colorAccent">#25665B</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#153D37</item>
+        <item name="android:colorAccent">#25665B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">#153D37</item>
+    </style>
+
+    <style name="Theme.OndaLive" parent="Theme.OndaLive.Base" />
+</resources>

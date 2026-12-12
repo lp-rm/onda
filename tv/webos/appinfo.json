@@ -1,0 +1,13 @@
+{
+  "id": "com.ondalive.tv",
+  "version": "1.1.0",
+  "vendor": "Onda Live",
+  "type": "web",
+  "main": "index.html",
+  "title": "Onda Live",
+  "icon": "icon.png",
+  "largeIcon": "large-icon.png",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "bgColor": "#F6F1E5"
+}

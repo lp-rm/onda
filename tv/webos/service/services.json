@@ -1,0 +1,5 @@
+{
+  "id": "com.ondalive.tv.network",
+  "description": "Private network service for Onda Live",
+  "services": [{ "name": "com.ondalive.tv.network" }]
+}

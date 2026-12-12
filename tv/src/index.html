@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f1e5">
+    <title>Onda Live</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="library" class="library">
+        <aside class="rail">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true"></span>
+                <span>onda</span>
+            </div>
+            <nav id="navigation" class="navigation" aria-label="Library"></nav>
+            <div class="rail-bottom">
+                <button id="add-playlist" class="rail-action" data-focus="add-playlist" type="button">
+                    <span aria-hidden="true">+</span> Add playlist
+                </button>
+            </div>
+        </aside>
+        <main id="screen" class="screen scroll-zone"></main>
+    </div>
+
+    <section id="player" class="player" aria-label="Player" hidden>
+        <object id="avplay" class="video-plane" type="application/avplayer" aria-hidden="true"></object>
+        <video id="video" class="video-plane" playsinline preload="none"></video>
+        <div id="player-chrome" class="player-chrome">
+            <header class="player-header">
+                <button class="control icon-button" type="button" data-focus="player-back" id="player-back" aria-label="Back to channels">‹</button>
+                <div class="player-title">
+                    <h1 id="player-name"></h1>
+                    <p id="player-current"></p>
+                </div>
+                <span class="player-on-air">Live TV</span>
+            </header>
+            <div id="player-status" class="player-status" role="status" aria-live="polite"></div>
+            <footer class="player-controls">
+                <div class="control-row">
+                    <button class="control" type="button" data-focus="previous" id="previous">‹ Previous</button>
+                    <button class="control primary" type="button" data-focus="pause" id="pause">Pause</button>
+                    <button class="control" type="button" data-focus="next" id="next">Next ›</button>
+                </div>
+                <div class="control-row">
+                    <button class="control" type="button" data-focus="player-favorite" id="player-favorite">Save</button>
+                    <button class="control" type="button" data-focus="player-guide" id="player-guide">Program guide</button>
+                    <button class="control" type="button" data-focus="player-channels" id="player-channels">Channels</button>
+                </div>
+            </footer>
+        </div>
+    </section>
+    <div id="overlay" class="overlay" hidden>
+        <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"></section>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script src="data.js"></script>
+    <script src="playback.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

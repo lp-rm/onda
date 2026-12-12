@@ -1,0 +1,6 @@
+{
+  "name": "com.ondalive.tv.network",
+  "version": "1.0.0",
+  "description": "Onda Live playlist and program guide downloads",
+  "main": "index.js"
+}

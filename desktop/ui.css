@@ -1,0 +1,160 @@
+:root.desktop {
+    font-size: 16px;
+    --canvas: #f6f1e5;
+    --panel: #fffcf5;
+    --outline: #c8d6cc;
+    --focus-edge: #25665b;
+    --gold-ink: #745016;
+}
+
+.desktop .rail {
+    width: 13.35rem;
+    padding: 1.9rem 1rem 1.1rem;
+    background: linear-gradient(155deg, #edf4ed 0%, #e3efe7 48%, #dbe9df 100%);
+}
+
+.desktop .brand {
+    margin: .07rem .6rem 1.95rem;
+    font-size: 2.25rem;
+}
+
+.desktop .brand-mark { box-shadow: 0 2px 7px #153d3720; }
+.desktop .navigation { gap: .3rem; }
+.desktop .nav-button, .desktop .rail-action {
+    min-height: 2.85rem;
+    margin: 0;
+    padding-inline: .72rem;
+    font-size: .92rem;
+}
+.desktop .nav-button[aria-current="page"] { background: #cce3d7; }
+.desktop .nav-button span { margin-right: .58rem; }
+.desktop .rail-action { border-color: #d5c28a; background: #f3e6c5; }
+.desktop .rail-action:hover { border-color: #af924f; background: #efdcaa; }
+.desktop .rail-action span { color: var(--gold-ink); }
+
+.desktop .screen {
+    padding: clamp(1.45rem, 3.2vw, 2.65rem) clamp(1.55rem, 3.7vw, 3.15rem) 2rem;
+    scrollbar-gutter: stable;
+}
+.desktop .screen > * { max-width: 78rem; margin-inline: auto; }
+.desktop .scroll-zone::-webkit-scrollbar { width: .53rem; height: .45rem; }
+.desktop .scroll-zone::-webkit-scrollbar-thumb { background: #a2bfb0; }
+
+.desktop .hero {
+    min-height: clamp(13.4rem, 22vw, 17.4rem);
+    margin-bottom: 1.45rem;
+    padding: clamp(1.2rem, 2.8vw, 2.25rem);
+    border-radius: 1.38rem;
+    background: linear-gradient(90deg, var(--panel) 0%, var(--panel) 31%, #fffcf5ed 43%, #fffcf570 53%, transparent 66%),
+        #e7ece3 url("onda-hero.jpg") right center / 66% auto no-repeat;
+    box-shadow: 0 .45rem 1.6rem #243f3510;
+}
+.desktop .hero-empty { min-height: clamp(15.6rem, 23vw, 18rem); }
+.desktop .hero-inner { width: 48%; }
+.desktop .hero h1 { font-size: clamp(2.45rem, 4.2vw, 3.65rem); letter-spacing: -.065em; }
+.desktop .hero p { max-width: 20rem; font-size: 1rem; line-height: 1.45; }
+.desktop .hero-eyebrow { color: var(--gold-ink); }
+.desktop .hero-eyebrow::before { background: #b78a30; }
+.desktop .hero .button { margin-top: 1.05rem; }
+
+.desktop .button, .desktop .control { transition: background-color .14s, border-color .14s; }
+.desktop .button.primary { border-color: #d4a43a; background: var(--focus); color: #153d37; }
+.desktop .button.primary:hover { border-color: #a78431; background: #f2c964; }
+.desktop .button:not(.primary):hover { background: #d0e7db; }
+.desktop .section-head { margin-bottom: .58rem; }
+.desktop .page-head { margin-top: 0; }
+.desktop .scope { margin-bottom: .95rem; }
+.desktop .groups { margin-bottom: .85rem; }
+.desktop .group { margin-right: .4rem; }
+.desktop .group:hover { border-color: var(--action); background: #edf5ef; }
+.desktop .group[aria-pressed="true"] { border-color: #94bba9; background: var(--raised); color: var(--ink); }
+
+.desktop .channel { margin-bottom: .5rem; border-radius: .85rem; }
+.desktop .channel-tune { min-height: 3.7rem; border-radius: .7rem; }
+.desktop .channel-tune:focus:not(:focus-visible):not(:hover) { background: transparent; }
+.desktop .channel-actions .icon-button {
+    min-height: 2.06rem;
+    width: 2.06rem;
+    border-color: transparent;
+    background: transparent;
+}
+.desktop .channel-actions .icon-button:hover { border-color: var(--outline); background: var(--raised); }
+.desktop .channel-actions .icon-button[aria-pressed="true"] { color: #745016; background: #f1e5c7; }
+.desktop .player:not([hidden]) + .overlay .channel-actions .icon-button[aria-pressed="true"] { color: #f0c663; background: #3e552f; }
+
+.desktop .screen .search-field { width: min(100%, 35rem); max-width: 100%; margin: 0 0 1.25rem; }
+.desktop .playlist-card { margin-bottom: .75rem; padding: 1rem; }
+
+.desktop button:focus:not(:focus-visible), .desktop input:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+.desktop button:focus-visible, .desktop input:focus-visible {
+    outline: 2px solid var(--focus-edge);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+.desktop .player button:focus-visible, .desktop .player input:focus-visible,
+.desktop .player:not([hidden]) + .overlay button:focus-visible, .desktop .player:not([hidden]) + .overlay input:focus-visible {
+    outline-color: var(--focus);
+}
+
+.desktop .dialog { width: min(34rem, 100%); padding: 1.25rem 1.35rem; }
+.desktop .dialog-wide { width: min(45rem, 100%); }
+.desktop .import-tabs [aria-pressed="true"] { background: var(--raised); color: var(--ink); }
+.desktop .toast { max-width: min(28rem, calc(100% - 2rem)); right: 1.2rem; bottom: 1.2rem; }
+
+.desktop .player { color-scheme: dark; }
+.desktop .controls-hidden { cursor: none; }
+.desktop .controls-hidden .player-chrome { transition-duration: .22s; }
+.desktop .player-header { padding: 1.55rem 1.65rem; }
+.desktop .player-title h1 { font-size: clamp(1.8rem, 3vw, 2.8rem); }
+.desktop .player-title p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.desktop .player-controls {
+    right: 1.6rem;
+    bottom: 1.35rem;
+    left: 1.6rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem 1rem;
+}
+.desktop .control-row { flex-wrap: wrap; gap: .4rem; margin: 0; }
+.desktop .control-row .control { min-height: 2.4rem; margin: 0; padding: .36rem .58rem; white-space: nowrap; }
+.desktop .player-chrome .control:hover { border-color: #b7d8c8; background: #214e45; }
+.desktop .player-chrome .control.primary:hover { background: #edf5f0; }
+.desktop .desktop-media-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .42rem; }
+.desktop .desktop-volume {
+    width: clamp(3.2rem, 6vw, 5.3rem);
+    min-height: 2.4rem;
+    margin: 0 .08rem;
+    accent-color: var(--focus);
+    cursor: pointer;
+}
+.desktop .desktop-media-controls .control { min-height: 2.4rem; padding: .36rem .58rem; white-space: nowrap; }
+.desktop .desktop-media-controls .control[data-active="true"] { border-color: #c4a253; }
+
+@media (min-width: 1120px) {
+    .desktop .screen .channel-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .55rem;
+    }
+    .desktop .screen .channel-list .channel { margin-bottom: 0; }
+}
+
+@media (max-width: 900px) {
+    .desktop .rail { width: 10.7rem; padding-inline: .72rem; }
+    .desktop .brand { margin-inline: .32rem; }
+    .desktop .screen { padding-inline: 1.35rem; }
+    .desktop .hero-inner { width: 51%; }
+    .desktop .player-controls { right: 1rem; left: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .desktop .button, .desktop .control, .desktop .player-chrome { transition: none; }
+}
