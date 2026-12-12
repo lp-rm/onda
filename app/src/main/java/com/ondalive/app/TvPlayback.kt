@@ -98,7 +98,7 @@ internal fun TvPlayback(
     active: Boolean,
     onDemand: Boolean = false,
     onTune: (Channel) -> Unit,
-    onFavorite: (Channel) -> Unit,
+    favoriteActions: FavoriteActions,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -162,8 +162,9 @@ internal fun TvPlayback(
     }
     LaunchedEffect(status.error, status.ended) { if (status.error != null || status.ended) interact() }
     val previewing = seekPreview != null
-    LaunchedEffect(controls, interaction, panel, status.playing, previewing) {
-        if (controls && panel == null && status.playing && !previewing) {
+    val dialogOpen = panel != null || favoriteActions.pendingRemoval != null
+    LaunchedEffect(controls, interaction, dialogOpen, status.playing, previewing) {
+        if (controls && !dialogOpen && status.playing && !previewing) {
             delay(6_500)
             controls = false
         }
@@ -357,7 +358,7 @@ internal fun TvPlayback(
                         if (!onDemand) {
                             TvAction(if (saved) "Saved" else "Favorite", if (saved) Glyph.HeartFill else Glyph.Heart,
                                 selected = saved, player = true) {
-                                onFavorite(channel)
+                                favoriteActions.select(channel, saved)
                                 interact()
                             }
                         }
@@ -380,6 +381,7 @@ internal fun TvPlayback(
         if (status.loading) CircularProgressIndicator(Modifier.align(Alignment.Center).size(39.dp), color = Gold, strokeWidth = 3.dp)
     }
 
+    FavoriteRemovalDialog(favoriteActions, television = true, player = true)
     when (panel) {
         TvPlayerPanel.Channels -> {
             val names = remember(channels) { channels.map(Channel::name) }

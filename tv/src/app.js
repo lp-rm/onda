@@ -477,7 +477,7 @@
         }
         var saved = favorites.has(channel.id);
         var save = button(saved ? "♥" : "♡", "button icon-button", prefix + "-save-" + channel.id, function () {
-            toggleFavorite(channel);
+            toggleFavorite(channel, save.dataset.focus);
         }, (saved ? "Remove " : "Save ") + channel.name + (saved ? " from favorites" : " to favorites"));
         save.setAttribute("aria-pressed", String(saved));
         actions.appendChild(save);
@@ -521,13 +521,42 @@
         });
     }
 
-    function toggleFavorite(channel) {
-        if (favorites.has(channel.id)) favorites.delete(channel.id);
-        else favorites.add(channel.id);
-        persist();
-        if (modal && modal.kind === "switcher") renderSwitcher(focusKey());
-        else if (tuned) refreshPlayer();
-        else renderLibrary(focusKey());
+    function toggleFavorite(channel, key) {
+        var switcher = modal && modal.kind === "switcher" ? modal : null;
+        var scroll = switcher && elements.dialog.querySelector(".dialog-scroll").scrollTop;
+        if (!favorites.has(channel.id)) {
+            favorites.add(channel.id);
+            persist();
+            if (tuned) refreshPlayer();
+            else renderLibrary(key);
+            if (switcher) renderSwitcher(key, scroll);
+            return;
+        }
+
+        var operation = setModal("remove-favorite");
+        operation.returning = key;
+        operation.switcher = switcher;
+        operation.switcherScroll = scroll;
+        var content = drawDialog("Remove from Favorites?", false);
+        content.appendChild(node("p", "dialog-subtitle", channel.name));
+        var actions = node("div", "dialog-actions");
+        actions.appendChild(button("Cancel", "button", "cancel-favorite", function () { closeModal(); }));
+        actions.appendChild(button("Remove", "button primary", "remove-favorite", function () {
+            if (tab === "favorites" && (!tuned || playerReturnFocus === "favorites-tune-" + channel.id)) {
+                var saved = visibleChannels();
+                var index = saved.indexOf(channel);
+                var neighbor = saved[index + 1] || saved[index - 1];
+                if (tuned) playerReturnFocus = neighbor ? "favorites-tune-" + neighbor.id : "empty-action";
+                else operation.returning = neighbor ? "favorites-save-" + neighbor.id : "empty-action";
+            }
+            favorites.delete(channel.id);
+            persist();
+            if (tuned) refreshPlayer();
+            else renderLibrary();
+            closeModal();
+        }));
+        content.appendChild(actions);
+        restoreFocus("cancel-favorite");
     }
 
     function setModal(kind) {
@@ -542,6 +571,12 @@
     function closeModal(restore) {
         if (!modal || modal.working) return;
         var returning = modal.returning;
+        if (modal.switcher) {
+            var scroll = modal.switcherScroll;
+            modal = modal.switcher;
+            renderSwitcher(returning, scroll);
+            return;
+        }
         modal = null;
         elements.overlay.hidden = true;
         if (desktop) elements.library.inert = elements.player.inert = false;
@@ -885,7 +920,7 @@
         renderSwitcher("switch-tune-" + tuned.id);
     }
 
-    function renderSwitcher(wantedFocus) {
+    function renderSwitcher(wantedFocus, scroll) {
         var operation = modal;
         var host = drawDialog("Switch channel", true);
         var search = field("switch-search", "Search channels", "search", operation.query, "", function (value) {
@@ -898,6 +933,7 @@
         results.id = "switch-results";
         host.appendChild(results);
         renderSwitcherResults();
+        if (scroll) host.scrollTop = scroll;
         restoreFocus(wantedFocus, "switch-search");
     }
 
@@ -1140,7 +1176,7 @@
     elements.previous.addEventListener("click", function () { adjacentChannel(-1); });
     elements.next.addEventListener("click", function () { adjacentChannel(1); });
     elements.pause.addEventListener("click", togglePlayback);
-    elements["player-favorite"].addEventListener("click", function () { toggleFavorite(tuned); revealControls(); });
+    elements["player-favorite"].addEventListener("click", function () { toggleFavorite(tuned, "player-favorite"); revealControls(); });
     elements["player-guide"].addEventListener("click", function () { openSchedule(tuned); });
     elements["player-channels"].addEventListener("click", openSwitcher);
     elements.overlay.addEventListener("click", function (event) { if (event.target === elements.overlay) closeModal(); });

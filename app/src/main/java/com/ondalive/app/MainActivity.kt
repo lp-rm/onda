@@ -190,6 +190,7 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
     }
 
     val tuned = model.tuned
+    val favoriteActions = remember(model, tuned?.id) { FavoriteActions(model::setFavorite) }
     BackHandler(tuned == null && !showImport && (tab != GuideTab.Live || selectedPlaylist != null)) {
         if (tab == GuideTab.Live) playlistId = null
         tab = GuideTab.Live
@@ -208,7 +209,7 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
                 onPipPlayerChanged = { phonePictureInPicture?.setPlayback(it) },
                 onPipViewChanged = { phonePictureInPicture?.setVideoView(it) },
                 onTune = { model.tune(it, model.tuningList) },
-                onFavorite = model::toggleFavorite,
+                favoriteActions = favoriteActions,
                 onBack = model::closePlayer,
                 schedules = allSchedules,
                 nowMillis = nowMillis,
@@ -227,7 +228,7 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
                     recent = snapshot.recent,
                     loading = model.loading,
                     onTune = { model.tune(it, if (tab == GuideTab.Favorites) favoriteChannels else visibleChannels) },
-                    onFavorite = model::toggleFavorite,
+                    onFavorite = { favoriteActions.select(it, it.id in snapshot.favorites) },
                     onImport = {
                         model.clearImportError()
                         showImport = true
@@ -278,6 +279,7 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
             )
         }
 
+        if (!pictureInPicture) FavoriteRemovalDialog(favoriteActions, television = false)
         if (showImport && tuned == null) {
             ImportSheet(
                 working = model.working,
@@ -472,9 +474,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         tuningList = emptyList()
     }
 
-    fun toggleFavorite(channel: Channel) {
+    fun setFavorite(channel: Channel, saved: Boolean) {
         val favorites = snapshot.favorites
-        change(snapshot.withFavorites(if (channel.id in favorites) favorites - channel.id else favorites + channel.id))
+        change(snapshot.withFavorites(if (saved) favorites + channel.id else favorites - channel.id))
     }
 
     fun reorderFavorites(ids: List<String>) {

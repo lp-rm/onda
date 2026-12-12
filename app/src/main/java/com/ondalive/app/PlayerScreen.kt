@@ -113,7 +113,7 @@ internal fun PlayerScreen(
     channels: List<Channel>,
     favorites: Set<String>,
     onTune: (Channel) -> Unit,
-    onFavorite: (Channel) -> Unit,
+    favoriteActions: FavoriteActions,
     onBack: () -> Unit,
     active: Boolean = true,
     schedules: Map<String, List<Programme>> = emptyMap(),
@@ -222,8 +222,9 @@ internal fun PlayerScreen(
             dragging = false
         }
     }
-    LaunchedEffect(controls, locked, interaction, status.playing, dragging, sheet, pictureInPicture) {
-        if (!pictureInPicture && controls && (status.playing || locked) && !dragging && sheet == null) {
+    val dialogOpen = sheet != null || favoriteActions.pendingRemoval != null
+    LaunchedEffect(controls, locked, interaction, status.playing, dragging, dialogOpen, pictureInPicture) {
+        if (!pictureInPicture && controls && (status.playing || locked) && !dragging && !dialogOpen) {
             delay(if (locked) 2_800 else 4_000)
             controls = false
         }
@@ -240,7 +241,7 @@ internal fun PlayerScreen(
     val openChannels = { sheet = PlayerSheet.Channels; interact() }
     val openTracks = { sheet = PlayerSheet.Tracks; interact() }
     val openSchedule = { sheet = null; interact(); onSchedule(channel) }
-    val toggleFavorite = { onFavorite(channel); interact() }
+    val toggleFavorite = { favoriteActions.select(channel, saved); interact() }
     val toggleLock = { locked = !locked; interact() }
     val previous = channels.getOrNull(index - 1)
     val next = channels.getOrNull(index + 1).takeIf { index >= 0 }

@@ -6,8 +6,8 @@ Onda Live plays live channels from your own M3U playlist or Xtream Codes account
 
 | Platform | Onda version | Download or build | System requirements |
 | --- | --- | --- | --- |
-| Android phones and tablets | **1.5.13** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Android TV and Google TV | **1.5.13** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android phones and tablets | **1.5.14** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android TV and Google TV | **1.5.14** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
 | LG webOS TV | 1.1.0 | [Build the LG packages](#build-from-source) | webOS TV 5.x or later, generally 2020 models onward |
 | Samsung Tizen TV | 1.1.0 | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
 | Windows PC | 1.0.0 | [Build for x64 or ARM64](#build-from-source) | 64-bit Windows 10 or 11 |
@@ -16,7 +16,7 @@ Onda Live plays live channels from your own M3U playlist or Xtream Codes account
 
 The LG package choices set the resolution of the **menus**. Video quality depends on the TV and stream. For a brand that sells TVs with different systems, use the row for the operating system shown in the TV settings. [LG model years](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine) · [LG graphics and video resolution](https://webostv.developer.lge.com/develop/specifications/app-resolution) · [Samsung model years](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
 
-GitHub releases provide the Android APK. To install on Windows, LG or Samsung, download the source and build the package locally.
+GitHub releases provide the Android APK. For in-app updates on phones, tablets and TVs, [allow Onda Live to install updates](#android-updates). To install on Windows, LG or Samsung, download the source and build the package locally.
 
 ## Install
 
@@ -44,7 +44,17 @@ adb install -r Onda.apk
 
 ### Android updates
 
-Install the official APK manually once on each phone, tablet or TV. If you have an older version, install the new APK over it to keep your library. Starting with **1.5.12**, Onda checks for updates when you open it. It automatically downloads new releases over unmetered Wi-Fi or Ethernet and prompts you to install. If Android asks, allow **Install unknown apps** for **Onda Live**, then confirm the update. See the [Android update guide](tools/ANDROID-UPDATES.md).
+Starting with **1.5.12**, Onda checks for updates when you open it and downloads them over unmetered Wi-Fi or Ethernet. If you have **1.5.11 or earlier**, install the [latest APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) over your existing copy to keep your library.
+
+**On Android 8 or later, give Onda Live permission to install updates.** This is separate from the permission you gave your browser or file manager to install the first APK.
+
+1. Open Onda and stay on the channel list until the update prompt appears. Choose **Update now**. On Android TV or Google TV, **Later** is selected first, so press **Left**, then **OK**.
+2. If Android opens **Install unknown apps**, select **Onda Live** if a list appears and turn on **Allow from this source**.
+3. Press **Back** to return to Onda. Confirm **Update** or **Install** in the Android installer. If the installer doesn’t open, choose **Update now** again.
+
+If the permission screen doesn’t open, look for **Install unknown apps** in Android settings and enable **Onda Live**. On many phones, go to **Settings → Apps → Special app access → Install unknown apps**. TV menu names vary by model. [Android permission help](https://support.google.com/pixelphone/answer/7391672)
+
+As long as the permission stays enabled, you only need to confirm each new installation. See the [Android update guide](tools/ANDROID-UPDATES.md).
 
 ### LG webOS
 
@@ -81,6 +91,8 @@ Samsung developer installs require the signed `.wgt` for the TV. Share the proje
 3. Select a channel to watch and use **Channels** in the player to switch streams. On Android phones, tap the full-screen button for landscape playback.
 
 On Android, open **Live TV → All groups**, search for a group and select it. Reopen the group list using the selected group’s name to return to the same search and scroll position. Clear the search to see all groups again.
+
+Select the heart to save a channel. Select it again and choose **Remove** to take the channel out of Favorites. **Cancel** or **Back** keeps it in its original position.
 
 On Android, open **Favorites → Reorder** to change the order of two or more saved channels. On a phone or tablet, use the arrows beside a channel. On Android TV or Google TV, press **OK** to pick up a channel, move it with **Up** or **Down**, then press **OK** to place it. Press **Right** to reach **Save**. Choose **Save** to keep the new order or go back to discard changes.
 

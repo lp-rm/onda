@@ -128,6 +128,7 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
         if (uri != null && imports) model.importFile(uri)
     }
     val tuned = model.tuned
+    val favoriteActions = remember(model, tuned?.id) { FavoriteActions(model::setFavorite) }
 
     fun openImport() {
         model.clearImportError()
@@ -185,7 +186,7 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
                     returnChannel = it.id
                     model.tune(it, model.tuningList)
                 },
-                onFavorite = model::toggleFavorite,
+                favoriteActions = favoriteActions,
                 onClose = model::closePlayer,
             )
         } else {
@@ -234,7 +235,7 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
                     returnChannel = it.id
                     model.tune(it, filtered)
                 },
-                onFavorite = model::toggleFavorite,
+                favoriteActions = favoriteActions,
             )
         }
         SnackbarHost(notices, Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp))
@@ -302,7 +303,7 @@ private fun TvBrowser(
     onDemo: () -> Unit,
     onDemandContent: @Composable () -> Unit,
     onTune: (Channel) -> Unit,
-    onFavorite: (Channel) -> Unit,
+    favoriteActions: FavoriteActions,
 ) {
     val navigationFocus = remember { FocusRequester() }
     val channelFocus = remember { FocusRequester() }
@@ -310,6 +311,7 @@ private fun TvBrowser(
     val initialIndex = remember { channels.indexOfFirst { it.id == restored } }
     val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = initialIndex.coerceAtLeast(0))
     var reordering by remember(page) { mutableStateOf(false) }
+    FavoriteRemovalDialog(favoriteActions, television = true) { navigationFocus.requestFocus() }
     if (reordering) {
         FavoriteOrderDialog(channels, television = true, onDismiss = { reordering = false }) {
             onReorder(it)
@@ -460,10 +462,7 @@ private fun TvBrowser(
                             if (page == TvPage.Favorites) {
                                 TvSurface(
                                     modifier = Modifier.width(51.dp).fillMaxHeight(), selected = true,
-                                    onClick = {
-                                        navigationFocus.requestFocus()
-                                        onFavorite(channel)
-                                    },
+                                    onClick = { favoriteActions.select(channel, saved) },
                                 ) {
                                     OndaIcon(Glyph.HeartFill, "Remove from favorites", tint = Teal, modifier = Modifier.size(22.dp))
                                 }
