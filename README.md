@@ -4,13 +4,15 @@ Onda Live plays live channels from your own M3U playlist or Xtream Codes account
 
 ## Downloads and compatibility
 
-| Platform | Download or build | Target |
-| --- | --- | --- |
-| Android phones and tablets | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Android TV and Google TV | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Devices running Android TV or Google TV on Android 7.0 or later |
-| LG webOS TV | [Build the LG packages](#build-from-source) | Targeting webOS TV 5.x and later, generally 2020 models onward |
-| Samsung Smart TV | [Build and sign the Tizen app](#samsung-tizen) | Targeting Samsung Tizen 4.0 and later, generally 2018 models onward. Sign for your device before installing. |
-| Windows PC | [Build the x64 and ARM64 apps](#build-from-source) | 64-bit Windows 10 or 11 |
+| Platform | Onda version | Download or build | System requirements |
+| --- | --- | --- | --- |
+| Android phones and tablets | **1.5.12** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android TV and Google TV | **1.5.12** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| LG webOS TV | 1.1.0 | [Build the LG packages](#build-from-source) | webOS TV 5.x or later, generally 2020 models onward |
+| Samsung Tizen TV | 1.1.0 | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
+| Windows PC | 1.0.0 | [Build for x64 or ARM64](#build-from-source) | 64-bit Windows 10 or 11 |
+
+**LG, Samsung and Windows are on older builds.** They support live TV, search, favorites and the program guide. Only Android currently offers movies and shows, Night mode, saved group searches, custom favorite order and automatic update downloads.
 
 The LG package choices set the resolution of the **menus**. Video quality depends on the TV and stream. For a brand that sells TVs with different systems, use the row for the operating system shown in the TV settings. [LG model years](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine) · [LG graphics and video resolution](https://webostv.developer.lge.com/develop/specifications/app-resolution) · [Samsung model years](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
 
@@ -80,7 +82,7 @@ Samsung developer installs require the signed `.wgt` for the TV. Share the proje
 
 On Android, open **Live TV → All groups**, search for a group and select it. Reopen the group list using the selected group’s name to return to the same search and scroll position. Clear the search to see all groups again.
 
-To change the order of two or more saved channels, open **Favorites → Reorder**. On a phone or tablet, use the arrows beside a channel. On TV, press **OK** to pick up a channel, move it with **Up** or **Down**, then press **OK** to place it. Press **Right** to reach **Save**. Choose **Save** to keep the new order or go back to discard changes.
+On Android, open **Favorites → Reorder** to change the order of two or more saved channels. On a phone or tablet, use the arrows beside a channel. On Android TV or Google TV, press **OK** to pick up a channel, move it with **Up** or **Down**, then press **OK** to place it. Press **Right** to reach **Save**. Choose **Save** to keep the new order or go back to discard changes.
 
 On Android phones and tablets, choose **Live TV only** when adding a large M3U link to keep recognized live channels. Refresh downloads the playlist from the original link and applies the same filter.
 
