@@ -12,8 +12,8 @@ android {
         applicationId = "com.ondalive.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.5.12"
+        versionCode = 29
+        versionName = "1.5.13"
         val repo = providers.gradleProperty("ondaUpdatesRepo").getOrElse("lp-rm/onda")
         require(Regex("[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}").matches(repo))
         buildConfigField("String", "UPDATES_REPO", "\"$repo\"")

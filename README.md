@@ -6,8 +6,8 @@ Onda Live plays live channels from your own M3U playlist or Xtream Codes account
 
 | Platform | Onda version | Download or build | System requirements |
 | --- | --- | --- | --- |
-| Android phones and tablets | **1.5.12** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Android TV and Google TV | **1.5.12** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android phones and tablets | **1.5.13** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android TV and Google TV | **1.5.13** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
 | LG webOS TV | 1.1.0 | [Build the LG packages](#build-from-source) | webOS TV 5.x or later, generally 2020 models onward |
 | Samsung Tizen TV | 1.1.0 | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
 | Windows PC | 1.0.0 | [Build for x64 or ARM64](#build-from-source) | 64-bit Windows 10 or 11 |
