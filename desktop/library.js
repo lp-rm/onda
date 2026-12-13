@@ -1,0 +1,163 @@
+'use strict';
+
+window.OndaLibrary = function ({ node, button, channelLogo, setModal, drawDialog, closeModal, savedGroups, persist }) {
+    const paths = {
+        live: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM10 9l5 3-5 3Z',
+        ondemand: 'M4 4h16v16H4ZM4 9h16M9 4 6 9m9-5-3 5m8-5-3 5',
+        favorites: 'M12 20 4 12C-2 5 7 0 12 7c5-7 14-2 8 5Z',
+        playlists: 'M3 5h17M3 11h10M3 17h7m6-4 5 3-5 3Z',
+        moon: 'M20 15A9 9 0 0 1 9 4a8.6 8.6 0 1 0 11 11Z',
+        groups: 'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
+        search: 'M17 10a7 7 0 1 0-14 0 7 7 0 1 0 14 0ZM15 15l6 6',
+    };
+
+    function icon(name) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('class', 'library-icon');
+        const path = document.createElementNS(svg.namespaceURI, 'path');
+        path.setAttribute('d', paths[name]);
+        svg.append(path);
+        return svg;
+    }
+
+    function theme(night, onChange) {
+        const control = button('Night mode', 'rail-action theme-toggle', 'night', () => {
+            apply(!night);
+            onChange(night);
+        });
+        function apply(enabled) {
+            night = enabled;
+            document.documentElement.classList.toggle('night', night);
+            control.setAttribute('aria-checked', String(night));
+        }
+        control.setAttribute('role', 'switch');
+        control.prepend(icon('moon'));
+        document.querySelector('.rail-bottom').prepend(control);
+        apply(night);
+    }
+
+    const positions = new Map();
+    function live(screen, channels, scope, group, query, show) {
+        const bar = node('div', 'live-tools');
+        const pick = button('', 'button group-picker', 'live-groups', groups);
+        const searchBox = node('label', 'live-search');
+        const search = node('input');
+        search.type = 'search';
+        search.placeholder = 'Search channels';
+        search.setAttribute('aria-label', search.placeholder);
+        search.dataset.focus = 'live-search';
+        search.value = query;
+        let timer;
+        search.oninput = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => { if (bar.isConnected) show(group, search.value); }, 100);
+        };
+        searchBox.append(icon('search'), search);
+        bar.append(pick, searchBox);
+        screen.append(bar, node('section', 'live-results'));
+        function choose(name) {
+            group = name;
+            pick.replaceChildren(icon('groups'), node('span', '', group || 'All groups'));
+            show(group, search.value);
+        }
+        choose(group);
+
+        function groups() {
+            setModal('groups');
+            const host = drawDialog('Channel groups', false);
+            const state = positions.get(scope) || { query: '', scroll: 0 };
+            positions.set(scope, state);
+            const input = node('input', 'search-field');
+            input.type = 'search';
+            input.placeholder = 'Search groups';
+            input.setAttribute('aria-label', input.placeholder);
+            input.dataset.focus = 'group-search';
+            input.value = state.query;
+            const list = node('div', 'group-list scroll-zone');
+            const counts = new Map();
+            for (const { group: name } of channels) if (name) counts.set(name, (counts.get(name) || 0) + 1);
+            const names = [...counts.keys()].sort(new Intl.Collator(undefined, { numeric: true }).compare);
+            host.append(input, list);
+            function row(name, index) {
+                const item = node('div', 'group-choice');
+                const select = button(name || 'All groups', 'group-name', 'choice-' + index, () => {
+                    state.scroll = list.scrollTop;
+                    closeModal();
+                    choose(name);
+                });
+                select.setAttribute('aria-pressed', String(group === name));
+                select.append(node('small', '', String(name ? counts.get(name) : channels.length)));
+                item.append(select);
+                if (name) {
+                    const saved = savedGroups.has(name);
+                    const pin = button(saved ? '★' : '☆', 'button icon-button', 'pin-' + index, () => {
+                        if (saved) savedGroups.delete(name);
+                        else savedGroups.add(name);
+                        persist();
+                        const offset = list.scrollTop;
+                        draw();
+                        list.scrollTop = offset;
+                        list.querySelector('[data-focus="pin-' + index + '"]').focus({ preventScroll: true });
+                    }, (saved ? 'Unpin ' : 'Pin ') + name);
+                    pin.setAttribute('aria-pressed', String(saved));
+                    item.append(pin);
+                }
+                list.append(item);
+            }
+            function draw() {
+                list.replaceChildren();
+                row(null, -1);
+                const terms = state.query.trim().toLowerCase().split(/\s+/);
+                for (const pinned of [true, false]) names.forEach((name, i) => {
+                    if (savedGroups.has(name) === pinned && terms.every(term => name.toLowerCase().includes(term))) row(name, i);
+                });
+                if (list.childElementCount === 1) list.append(node('p', 'dialog-subtitle', 'No matching groups.'));
+            }
+            input.oninput = () => { state.query = input.value; state.scroll = 0; draw(); list.scrollTop = 0; };
+            list.onscroll = () => { state.scroll = list.scrollTop; };
+            draw();
+            list.scrollTop = state.scroll;
+            input.focus();
+        }
+    }
+
+    function reorder(channels, save) {
+        setModal('order');
+        const host = drawDialog('Reorder favorites', false);
+        const order = channels.slice();
+        const list = node('div', 'group-list scroll-zone');
+        const actions = node('div', 'dialog-actions');
+        actions.append(button('Cancel', 'button', 'order-cancel', () => closeModal()),
+            button('Save order', 'button primary', 'order-save', () => {
+                closeModal(false);
+                save(order.map(channel => channel.id));
+            }));
+        host.append(list, actions);
+        function draw() {
+            const offset = list.scrollTop;
+            list.replaceChildren();
+            order.forEach((channel, index) => {
+                const item = node('div', 'group-choice order-choice');
+                item.append(channelLogo(channel), node('strong', '', channel.name));
+                for (const step of [-1, 1]) {
+                    const target = index + step;
+                    const move = button(step === 1 ? '↓' : '↑', 'button icon-button', 'order-' + index + '-' + step, () => {
+                        order.splice(target, 0, order.splice(index, 1)[0]);
+                        draw();
+                        const next = list.children[target];
+                        const control = next.querySelector('[data-focus="order-' + target + '-' + step + '"]');
+                        (control.disabled ? next.querySelector('button:enabled') : control).focus();
+                    }, 'Move ' + channel.name + (step > 0 ? ' down' : ' up'));
+                    move.disabled = target < 0 || target >= order.length;
+                    item.append(move);
+                }
+                list.append(item);
+            });
+            list.scrollTop = offset;
+        }
+        draw();
+        list.querySelector('button:enabled').focus();
+    }
+    return { theme, icon, live, reorder };
+};

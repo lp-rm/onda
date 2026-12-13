@@ -1,7 +1,7 @@
 (function (global) {
     'use strict';
 
-    var PLAYLIST_LIMIT = 32 * 1024 * 1024;
+    var PLAYLIST_LIMIT = (global.ondaDesktopNetwork ? 64 : 32) * 1024 * 1024;
     var GUIDE_LIMIT = 32 * 1024 * 1024;
     var DAY = 86400000;
     var HLS = 'application/vnd.apple.mpegurl';
@@ -50,9 +50,12 @@
         });
     }
 
-    function desktopDownload(url, kind, limit, binary) {
+    function desktopDownload(url, kind, limit, binary, mode) {
         var accept = binary ? 'application/xml,text/xml,application/gzip,*/*' : '*/*';
-        return global.ondaDesktopNetwork.get(url, accept, binary).catch(function () {
+        return global.ondaDesktopNetwork.get(url, accept, binary, mode).catch(function (error) {
+            if (error && /^The (?:live channels|playlist|source playlist) (?:exceed|exceeds|contains) /.test(error.message)) {
+                throw failed(error.message);
+            }
             throw failed('Could not reach the ' + kind + ' server. Check your connection and provider access.');
         }).then(function (result) {
             var status = result.status;
@@ -71,8 +74,8 @@
         });
     }
 
-    function download(url, kind, limit, binary) {
-        if (global.ondaDesktopNetwork) return desktopDownload(url, kind, limit, binary);
+    function download(url, kind, limit, binary, mode) {
+        if (global.ondaDesktopNetwork) return desktopDownload(url, kind, limit, binary, mode);
         if (typeof global.ondaWebOsRequest === 'function') return platformDownload(global.ondaWebOsRequest, url, kind, limit, binary);
         return new Promise(function (resolve, reject) {
             var xhr = new XMLHttpRequest();
@@ -275,12 +278,12 @@
         return { id: id, name: name, channels: channels, guideUrl: guideUrl || parsed.guideUrl || null, source: source };
     }
 
-    function importM3u(address, name) {
+    function importM3u(address, name, liveOnly) {
         var source = webUrl(address);
         if (!source) return Promise.reject(failed('Enter a valid HTTP or HTTPS playlist URL.'));
         var id = stableId('m3u\n' + source.href);
         var title = (name || '').trim() || source.hostname;
-        return download(source.href, 'playlist', PLAYLIST_LIMIT, false).then(function (response) {
+        return download(source.href, 'playlist', PLAYLIST_LIMIT, false, liveOnly ? 'live' : 'playlist').then(function (response) {
             var parsed = parseM3u(response.value, id, response.url);
             return playlistResult(parsed, id, title, source.href, parsed.guideUrl || xtreamGuide(source), false);
         });
@@ -307,7 +310,7 @@
 
         function read(output) {
             var url = base + '/get.php?' + credentials + '&type=m3u_plus&output=' + output;
-            return download(url, 'playlist', PLAYLIST_LIMIT, false).then(function (response) {
+            return download(url, 'playlist', PLAYLIST_LIMIT, false, 'xtream').then(function (response) {
                 var parsed = parseM3u(response.value, id, response.url, function (stream) {
                     var path = stream.pathname;
                     if (path.indexOf(basePath + '/') === 0) path = path.slice(basePath.length);
@@ -505,4 +508,8 @@
         importXtream: importXtream, importM3u: importM3u, importFile: importFile, loadGuide: loadGuide,
         searchChannels: searchChannels
     };
+    if (global.ondaDesktopNetwork) {
+        global.OndaData.xtreamGuide = xtreamGuide;
+        global.OndaData.stableId = stableId;
+    }
 })(window);

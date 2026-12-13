@@ -1,0 +1,82 @@
+.desktop .desktop-timeline {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    flex-basis: 100%;
+    font-weight: 600;
+    font-size: .88rem;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 5px #000;
+}
+
+.desktop-timeline input {
+    appearance: none;
+    flex: 1;
+    margin: 0;
+    height: 1.65rem;
+    background: transparent;
+    cursor: pointer;
+    border-radius: .3rem;
+}
+.desktop-timeline input::-webkit-slider-runnable-track {
+    background: linear-gradient(90deg, var(--focus) var(--played), #fffaf055 var(--played));
+    height: .33rem;
+    border-radius: .25rem;
+}
+.desktop-timeline input::-webkit-slider-thumb {
+    appearance: none;
+    height: .9rem;
+    width: .9rem;
+    margin-top: -.285rem;
+    border-radius: 50%;
+    background: var(--focus);
+    box-shadow: 0 1px 4px #0008;
+}
+.desktop-timeline input:hover::-webkit-slider-thumb { transform: scale(1.2); }
+.desktop-timeline input:disabled { opacity: .6; cursor: default; }
+.desktop .desktop-media-controls { margin-left: auto; }
+.desktop .player-controls .control { border-radius: .72rem; }
+.desktop .player-controls .control[aria-pressed="true"] { color: #ffda84; border-color: #bf9c53; }
+
+.desktop .desktop-tracks {
+    width: min(25rem, 90vw);
+    padding: 1.45rem;
+    border: 1px solid #68887d;
+    border-radius: 1.2rem;
+    color: #fffaf0;
+    background: #102f2b;
+    box-shadow: 0 1.2rem 5rem #0005;
+}
+.desktop-tracks::backdrop { background: #011412aa; }
+.desktop-tracks header, .desktop-tracks label { display: flex; align-items: center; gap: .7rem; }
+.desktop-tracks header { justify-content: space-between; }
+.desktop-tracks h2 { font-size: 1.4rem; letter-spacing: -.03em; }
+.desktop-tracks .control {
+    border-radius: 50%;
+    background: #214e45;
+    color: inherit;
+    border-color: #63877f;
+    width: 2rem;
+    min-height: 2rem;
+    font-size: 1.25rem;
+    padding: 0;
+}
+.desktop-tracks label { margin-top: 1.1rem; font-size: .94rem; font-weight: 600; cursor: pointer; }
+.desktop-tracks select {
+    color: inherit;
+    font: inherit;
+    margin-left: auto;
+    width: 61%;
+    padding: .6rem;
+    border: 1px solid #63877f;
+    border-radius: .55rem;
+    background: #173c36;
+    cursor: pointer;
+}
+.desktop-tracks select:focus-visible { outline: 2px solid #e8b749; }
+.desktop-tracks input { width: 1rem; height: 1rem; margin: 0; accent-color: #e8b749; }
+.desktop #video::cue { color: #fff; background-color: #000a; font-weight: 600; }
+.desktop #video.clear-captions::cue {
+    background-color: transparent;
+    text-shadow: -2px 0 #000, 2px 0 #000, 0 2px #000, 0 -2px #000, 0 2px 5px #000;
+}

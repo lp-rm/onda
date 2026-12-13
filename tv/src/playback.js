@@ -38,6 +38,12 @@
         function armTimeout(token) {
             if (!timeout) {
                 timeout = global.setTimeout(function () {
+                    timeout = 0;
+                    if (token !== generation) return;
+                    if (desktopStream && desktopStream.retryStartup()) {
+                        armTimeout(token);
+                        return;
+                    }
                     fail(token, 'The channel took too long to start. Try again or pick another channel.');
                 }, 22000);
             }
@@ -169,7 +175,13 @@
                 listen('playing', function () { markPlaying(token); });
                 listen('waiting', function () { markBuffering(token); });
                 listen('stalled', function () { if (video.readyState < 3) markBuffering(token); });
-                listen('ended', function () { fail(token, 'The live stream ended. Try reopening the channel.'); });
+                listen('ended', function () {
+                    if (desktop && stream.onDemand) {
+                        wantedPlaying = false;
+                        clearTimeoutGuard();
+                        notify('paused');
+                    } else fail(token, 'The live stream ended. Try reopening the channel.');
+                });
                 listen('error', function () {
                     if (desktopStream) {
                         if (token === generation && video.error) desktopStream.mediaError();
@@ -181,6 +193,11 @@
                 if (desktop) {
                     desktopStream = desktop.open(video, stream, {
                         ready: function () { if (token === generation && wantedPlaying) playHtml(token); },
+                        retrying: function () {
+                            if (token !== generation) return;
+                            clearTimeoutGuard();
+                            armTimeout(token);
+                        },
                         error: function (message) { fail(token, message); }
                     });
                     return;
@@ -229,6 +246,7 @@
                 if (nativeOpen) {
                     if (prepared && avplay.getState() === 'PLAYING') avplay.pause();
                 } else {
+                    if (desktopStream) desktopStream.pause(true);
                     video.pause();
                 }
                 notify('paused');
@@ -248,8 +266,9 @@
             markBuffering(token);
             if (nativeOpen) {
                 if (prepared) playNative(token);
-            } else if (!desktopStream || desktopStream.isReady()) {
-                playHtml(token);
+            } else {
+                if (desktopStream) desktopStream.pause(false);
+                if (!desktopStream || desktopStream.isReady()) playHtml(token);
             }
         }
 

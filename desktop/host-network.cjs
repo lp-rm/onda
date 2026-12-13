@@ -5,6 +5,7 @@ const http = require('node:http');
 const https = require('node:https');
 const { Readable } = require('node:stream');
 const { createBrotliDecompress, createGunzip, createInflate } = require('node:zlib');
+const { livePlaylist, PlaylistFailure } = require('./feed.js');
 
 const MIB = 1024 * 1024;
 const NETWORK_IDLE = 18_000;
@@ -16,7 +17,7 @@ const MEDIA_RESOURCES_LIMIT = 8192;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const NO_BODY = new Set([204, 205, 304]);
 const NETWORK_MESSAGE = 'Could not reach the provider. Check your connection and provider settings.';
-const BROWSER_AGENT = 'Onda Live Desktop/1.0';
+const BROWSER_AGENT = 'Onda Live Desktop/' + require('./package.json').version;
 
 class NetworkFailure extends Error {}
 
@@ -37,27 +38,27 @@ function webAddress(value, base) {
     return address;
 }
 
-function requestOnce(address, headers, method, signal) {
+function requestOnce(address, headers, method, signal, idle = NETWORK_IDLE) {
     return new Promise((resolve, reject) => {
         const transport = address.protocol === 'https:' ? https : http;
         const request = transport.request(address, { method, headers, signal }, (response) => {
             clearTimeout(timer);
             resolve(response);
         });
-        const timer = setTimeout(() => request.destroy(new Error('Time limit')), NETWORK_IDLE);
+        const timer = setTimeout(() => request.destroy(new Error('Time limit')), idle);
         request.once('error', (error) => {
             clearTimeout(timer);
             reject(error);
         });
-        request.setTimeout(NETWORK_IDLE, () => request.destroy(new Error('Idle limit')));
+        request.setTimeout(idle, () => request.destroy(new Error('Idle limit')));
         request.end();
     });
 }
 
-async function requestWeb(address, headers, method, signal) {
+async function requestWeb(address, headers, method, signal, idle) {
     let requestHeaders = headers;
     for (let hop = 0; hop <= 5; hop += 1) {
-        const response = await requestOnce(address, requestHeaders, method, signal);
+        const response = await requestOnce(address, requestHeaders, method, signal, idle);
         const redirect = REDIRECTS.has(response.statusCode) && response.headers.location;
         if (!redirect) return { response, address };
         response.destroy();
@@ -88,12 +89,12 @@ function decodeResponse(response) {
     return response.pipe(decoder);
 }
 
-async function collect(stream, limit) {
+async function collect(stream, limit, message = 'The provider response is too large.') {
     const chunks = [];
     let total = 0;
     for await (const chunk of stream) {
         total += chunk.byteLength;
-        if (total > limit) throw new NetworkFailure('The provider response is too large.');
+        if (total > limit) throw new NetworkFailure(message);
         chunks.push(chunk);
     }
     return Buffer.concat(chunks, total);
@@ -104,20 +105,32 @@ function requestAccept(value, binary) {
     return binary ? 'application/xml, text/xml, application/gzip, */*' : 'text/plain, application/vnd.apple.mpegurl, */*';
 }
 
-async function download(value, accept, binary) {
+async function download(value, accept, binary, mode) {
     try {
-        const result = await requestWeb(webAddress(value), {
+        const source = webAddress(value);
+        const filtered = mode === 'live' || mode === 'xtream';
+        const playlist = filtered || mode === 'playlist';
+        const schedule = mode === 'schedule';
+        const catalog = accept === 'application/json' && !schedule;
+        const timeout = playlist ? 300_000 : schedule ? 10_000 : catalog ? 90_000 : binary ? 60_000 : 30_000;
+        const result = await requestWeb(source, {
             'Accept': requestAccept(accept, binary),
             'Accept-Encoding': 'gzip, deflate, br',
             'User-Agent': BROWSER_AGENT,
-        }, 'GET', AbortSignal.timeout(binary ? 60_000 : 30_000));
+        }, 'GET', AbortSignal.timeout(timeout), playlist || catalog ? 90_000 : NETWORK_IDLE);
         const { response, address } = result;
         const status = response.statusCode;
         if (status < 200 || status >= 300) {
             response.destroy();
             return { status, url: address.href };
         }
-        const body = await collect(decodeResponse(response), 32 * MIB);
+        const stream = decodeResponse(response);
+        if (filtered) {
+            const text = await livePlaylist(stream, source, address, mode === 'xtream');
+            return { status, url: address.href, text };
+        }
+        const limit = schedule ? 512 * 1024 : catalog ? 128 * MIB : playlist ? 64 * MIB : 32 * MIB;
+        const body = await collect(stream, limit, playlist ? 'The playlist exceeds 64 MB. Choose Live TV only to import a larger playlist.' : undefined);
         if (binary) {
             return { status, url: address.href, bytes: Uint8Array.from(body).buffer };
         }
@@ -125,6 +138,7 @@ async function download(value, accept, binary) {
             : body[0] === 0xfe && body[1] === 0xff ? 'utf-16be' : 'utf-8';
         return { status, url: address.href, text: new TextDecoder(unicode).decode(body) };
     } catch (error) {
+        if (error instanceof PlaylistFailure) throw new NetworkFailure(error.message);
         if (error instanceof NetworkFailure) throw error;
         throw new NetworkFailure(NETWORK_MESSAGE);
     }
@@ -172,11 +186,16 @@ function mediaContentType(value, name) {
     return 'application/octet-stream';
 }
 
-function makeResource(tune, address, hint) {
+function makeResource(tune, address, hint, segment) {
     const name = nameFor(address, hint);
-    const key = name + '\n' + address.href;
+    // Providers can rotate signed directories for a segment that is still in the live window.
+    // Keep its local URI stable for hls.js while fetching from the latest upstream URL.
+    const key = name + '\n' + (segment ? segment + '/' + address.pathname.split('/').pop() : address.href);
     const existing = tune.byUrl.get(key);
-    if (existing) return existing.local;
+    if (existing) {
+        existing.address = address;
+        return existing.local;
+    }
     const id = String(tune.next++);
     const local = tune.origin + MEDIA_PREFIX + tune.token + '/' + id + '/' + name;
     const resource = { id, local, address, name, key };
@@ -192,11 +211,12 @@ function makeResource(tune, address, hint) {
     return local;
 }
 
-function rewriteManifest(text, address, tune) {
+function rewriteManifest(text, address, tune, playlistId) {
     let variant = false;
-    function reference(value, manifest) {
+    let sequence;
+    function reference(value, manifest, segment) {
         try {
-            return makeResource(tune, webAddress(value, address), manifest ? MANIFEST_MIME : '');
+            return makeResource(tune, webAddress(value, address), manifest ? MANIFEST_MIME : '', segment);
         } catch {
             return value;
         }
@@ -205,12 +225,17 @@ function rewriteManifest(text, address, tune) {
         const trimmed = line.trim();
         if (!trimmed) return line;
         if (trimmed[0] !== '#') {
-            const resource = reference(trimmed, variant);
+            const segment = !variant && sequence !== undefined ? playlistId + '/' + sequence++ : null;
+            const resource = reference(trimmed, variant, segment);
             variant = false;
             return resource;
         }
         if (/^#EXT-X-STREAM-INF:/i.test(trimmed)) variant = true;
         if (!/^#EXT-X-/i.test(trimmed)) return line;
+        const start = /^#EXT-X-MEDIA-SEQUENCE:\s*(\d{1,20})$/i.exec(trimmed);
+        if (start) sequence = BigInt(start[1]);
+        const skipped = /^#EXT-X-SKIP:.*\bSKIPPED-SEGMENTS=(\d{1,20})\b/i.exec(trimmed);
+        if (skipped && sequence !== undefined) sequence += BigInt(skipped[1]);
         const playlistLink = /^#EXT-X-(?:MEDIA|I-FRAME-STREAM-INF|RENDITION-REPORT|IMAGE-STREAM-INF):/i.test(trimmed);
         return line.replace(/([,:])((?:[A-Z\d-]+-)?URI)=(?:"([^"]+)"|([^,\s]+))/gi,
             (match, delimiter, attribute, quoted, bare) =>
@@ -294,7 +319,7 @@ async function serveMedia(request, local, tune, resource) {
         }
         if (manifest) {
             const body = await collect(decodeResponse(response), MANIFEST_LIMIT);
-            return new Response(rewriteManifest(new TextDecoder().decode(body), incoming.address, tune), {
+            return new Response(rewriteManifest(new TextDecoder().decode(body), incoming.address, tune, resource.id), {
                 status: 200, headers: outgoing,
             });
         }
@@ -352,4 +377,4 @@ function createMediaProxy(origin) {
     };
 }
 
-module.exports = { download, createMediaProxy, NetworkFailure };
+module.exports = { download, createMediaProxy, NetworkFailure, channelHeaders, webAddress };

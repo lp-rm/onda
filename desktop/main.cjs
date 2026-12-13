@@ -5,12 +5,14 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createMediaProxy, download, NetworkFailure } = require('./host-network.cjs');
+const { createVlc } = require('./vlc-host.cjs');
 
 const SCHEME = 'onda-app';
 const ORIGIN = SCHEME + '://local';
 const ENTRY = ORIGIN + '/index.html';
 const RENDERER = path.join(__dirname, 'renderer');
-const STORE_LIMIT = 64 * 1024 * 1024;
+const STORE_LIMIT = 128 * 1024 * 1024;
+const GUIDE_LIMIT = 256 * 1024;
 const MIME = new Map([
     ['.html', 'text/html; charset=utf-8'],
     ['.js', 'application/javascript; charset=utf-8'],
@@ -44,6 +46,12 @@ app.enableSandbox();
 let window;
 let desktopSession;
 const media = createMediaProxy(ORIGIN);
+const vlc = createVlc();
+
+function stopPlayback() {
+    vlc.stop();
+    media.stop();
+}
 
 function appAddress(value) {
     try {
@@ -85,6 +93,7 @@ async function serveLocal(request) {
         return localResponse(null, 403, 'text/plain');
     }
     if (address.pathname.startsWith('/media/')) return media.handle(request, address);
+    if (address.pathname.startsWith('/frames/')) return vlc.frames(request, address.pathname);
 
     const asset = address.pathname === '/' ? 'index.html' : address.pathname.slice(1);
     const type = MIME.get(path.extname(asset));
@@ -133,6 +142,39 @@ function writeLibrary(value) {
     }
 }
 
+function guidePath(key) {
+    if (typeof key !== 'string' || !/^[a-z0-9-]{1,120}$/.test(key)) throw new Error('Invalid guide key');
+    return path.join(path.dirname(storeFile()), 'guides', key + '.cache');
+}
+
+async function readGuide(key) {
+    const file = guidePath(key);
+    try {
+        if ((await fs.promises.stat(file)).size > GUIDE_LIMIT + 1024) return null;
+        return safeStorage.decryptString(await fs.promises.readFile(file));
+    } catch {
+        return null;
+    }
+}
+
+let guidesWritten = 0;
+async function writeGuide(key, text) {
+    if (typeof text !== 'string' || Buffer.byteLength(text) > GUIDE_LIMIT) return;
+    const file = guidePath(key);
+    const dir = path.dirname(file);
+    await fs.promises.mkdir(dir, { recursive: true });
+    await fs.promises.writeFile(file, safeStorage.encryptString(text));
+    if (guidesWritten++ % 32 !== 0) return;
+    const names = (await fs.promises.readdir(dir)).filter(name => /^[a-z0-9-]+\.cache$/.test(name));
+    if (names.length <= 256) return;
+    const entries = await Promise.all(names.map(async name => {
+        const entry = path.join(dir, name);
+        return { entry, time: (await fs.promises.stat(entry)).mtimeMs };
+    }));
+    entries.sort((a, b) => b.time - a.time);
+    await Promise.all(entries.slice(256).map(({ entry }) => fs.promises.unlink(entry)));
+}
+
 function handleNetwork(channel, action, fallback) {
     ipcMain.handle(channel, async (event, ...args) => {
         if (!authorized(event)) return { ok: false, error: 'Request denied.' };
@@ -172,6 +214,7 @@ function createWindow() {
         webPreferences: {
             session: desktopSession,
             preload: path.join(__dirname, 'preload.cjs'),
+            additionalArguments: vlc.available ? ['--onda-vlc'] : [],
             sandbox: true,
             contextIsolation: true,
             nodeIntegration: false,
@@ -187,10 +230,11 @@ function createWindow() {
     for (const eventName of ['will-navigate', 'will-frame-navigate', 'will-redirect', 'will-attach-webview']) {
         contents.on(eventName, (event) => event.preventDefault());
     }
-    contents.on('render-process-gone', () => media.stop());
+    contents.on('render-process-gone', stopPlayback);
+    contents.on('did-start-loading', stopPlayback);
     window.once('ready-to-show', () => window?.show());
     window.on('closed', () => {
-        media.stop();
+        stopPlayback();
         window = null;
     });
     window.loadURL(ENTRY);
@@ -218,12 +262,18 @@ if (!app.requestSingleInstanceLock()) {
         });
 
         handleNetwork('onda:download', download, 'Could not reach the provider.');
+        handleNetwork('onda:read-guide', readGuide, 'Could not open the saved schedule.');
+        handleNetwork('onda:write-guide', writeGuide, 'Could not save the schedule.');
         handleNetwork('onda:open-media', (channel) => media.open(channel), 'This channel has an invalid stream address.');
         handleNetwork('onda:close-media', (url) => media.release(url), 'Could not close this channel.');
+        handleNetwork('onda:vlc-start', vlc.start, 'Could not start the Windows player.');
+        ipcMain.on('onda:vlc-control', (event, id, action, value) => {
+            if (authorized(event)) vlc.control(id, action, value);
+        });
         handleStore('onda:read-library', readLibrary, 'Could not open the encrypted library.');
         handleStore('onda:write-library', writeLibrary, 'Could not save the encrypted library.');
         createWindow();
     });
     app.on('window-all-closed', () => app.quit());
-    app.on('before-quit', () => media.stop());
+    app.on('before-quit', stopPlayback);
 }

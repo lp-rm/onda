@@ -15,7 +15,7 @@
         if (/\.m3u8?$/.test(path)) return 'hls';
         if (/\.ts$/.test(path)) return 'ts';
         if (/\.m2ts$/.test(path)) return 'm2ts';
-        if (/\.(mp4|webm|m4v|m4a|ogv|oga|ogg|mp3|aac|wav|flac)$/.test(path)) return 'native';
+        if (/\.(mp4|mkv|webm|m4v|m4a|ogv|oga|ogg|mp3|aac|wav|flac)$/.test(path)) return 'native';
         const output = (url.searchParams.get('output') || url.searchParams.get('format') || '').toLowerCase();
         if (output === 'hls' || output === 'm3u8') return 'hls';
         if (output === 'ts' || output === 'mpegts') return 'ts';
@@ -69,6 +69,67 @@
     }
 
     function open(video, channel, callbacks) {
+        const controls = global.OndaDesktopPlayer;
+        const native = global.ondaVlc && global.OndaVlc;
+        const delays = [1000, 2000, 4000];
+        let retries = 0;
+        let timer = null;
+        let started = false;
+        let paused = false;
+        let current;
+
+        function playing() { started = true; }
+
+        function connect() {
+            timer = null;
+            const attempt = native ? native.open : openAttempt;
+            current = attempt(video, channel, {
+                ready: callbacks.ready,
+                error(message, code) {
+                    if (code == null || !retryStartup(code)) callbacks.error(message);
+                }
+            });
+            if (paused) current.pause?.(true);
+        }
+
+        function retryStartup(code = 0) {
+            if (started || retries >= delays.length) return false;
+            if (timer !== null) return true;
+            const forbidden = code === 403 && retries === 0;
+            // MPEG-TS reports connection failures before any HTTP response as -1.
+            if (code > 0 && !forbidden && code !== 408 && code !== 429 && !(code >= 500 && code <= 599)) return false;
+            current.stop();
+            current = null;
+            video.removeAttribute('src');
+            video.load();
+            timer = global.setTimeout(connect, forbidden ? 2500 : delays[retries]);
+            retries++;
+            callbacks.retrying?.();
+            controls?.retrying(retries, delays.length);
+            return true;
+        }
+
+        video.addEventListener('playing', playing);
+        controls?.open(channel, native ? (action, value) => current?.send(action, value) : null);
+        connect();
+        return {
+            stop() {
+                global.clearTimeout(timer);
+                video.removeEventListener('playing', playing);
+                current?.stop();
+                controls?.close();
+            },
+            mediaError() { current?.mediaError(); },
+            pause(value) {
+                paused = value;
+                current?.pause?.(value);
+            },
+            isReady: () => Boolean(current?.isReady()),
+            retryStartup
+        };
+    }
+
+    function openAttempt(video, channel, callbacks) {
         const network = global.ondaDesktopNetwork;
         let src = '';
         let player = null;
@@ -92,8 +153,8 @@
             releaseSource(src);
         }
 
-        function fail(message) {
-            if (!closed) callbacks.error(message);
+        function fail(message, code) {
+            if (!closed) callbacks.error(message, code);
         }
 
         function ready() {
@@ -109,7 +170,15 @@
                 fail('This Windows installation cannot play HLS video.');
                 return;
             }
-            player = new Hls({ debug: false, backBufferLength: 30, maxBufferLength: 30 });
+            player = new Hls({
+                debug: false, backBufferLength: 30, maxBufferLength: 30,
+                // Retry the initial manifest through the same bounded policy as MPEG-TS.
+                manifestLoadPolicy: { default: {
+                    maxTimeToFirstByteMs: 12000, maxLoadTimeMs: 20000,
+                    timeoutRetry: null, errorRetry: null
+                } }
+            });
+            global.OndaDesktopPlayer?.attachHls(player);
             let attached = false;
             player.on(Hls.Events.MEDIA_ATTACHED, () => {
                 if (closed) return;
@@ -125,9 +194,11 @@
                 if (closed || !issue.fatal) return;
                 if (issue.type === Hls.ErrorTypes.MEDIA_ERROR && video.error && recoverVideo()) return;
                 if (issue.response && (issue.response.code === 401 || issue.response.code === 403)) {
-                    fail('The provider denied access to this channel. Check your subscription or sign in again.');
+                    fail('The provider denied access. Check your subscription or sign in again.', issue.response.code);
+                } else if (issue.details === 'levelParsingError' || issue.details === 'manifestParsingError') {
+                    fail('The player could not read the updated video playlist. Try again.', 0);
                 } else if (issue.type === Hls.ErrorTypes.NETWORK_ERROR) {
-                    fail('The HLS stream is unreachable. Check your connection or try another channel.');
+                    fail('The HLS stream is unreachable. Check your connection or try again.', issue.response?.code || 0);
                 } else {
                     fail('Windows could not decode this HLS stream. Try another channel.');
                 }
@@ -142,16 +213,16 @@
                 return;
             }
             if (ts.LoggingControl) ts.LoggingControl.enableAll = false;
-            player = ts.createPlayer({ type: format === 'm2ts' ? 'm2ts' : 'mpegts', isLive: true, url: src }, {
+            player = ts.createPlayer({ type: format === 'm2ts' ? 'm2ts' : 'mpegts', isLive: !channel.onDemand, url: src }, {
                 autoCleanupSourceBuffer: true,
                 autoCleanupMaxBackwardDuration: 45,
                 autoCleanupMinBackwardDuration: 15
             });
             player.on(ts.Events.ERROR, (type, _detail, issue) => {
                 if (issue && (issue.code === 401 || issue.code === 403)) {
-                    fail('The provider denied access to this channel. Check your subscription or sign in again.');
+                    fail('The provider denied access. Check your subscription or sign in again.', issue.code);
                 } else if (type === ts.ErrorTypes.NETWORK_ERROR) {
-                    fail('The MPEG-TS stream disconnected. Check your connection or try again.');
+                    fail('The MPEG-TS stream disconnected. Check your connection or try again.', issue?.code || 0);
                 } else {
                     fail('Windows could not decode this MPEG-TS stream. Try an HLS playlist or another channel.');
                 }
@@ -181,9 +252,8 @@
             if (closed) return;
             const error = video.error;
             if (error && error.code === 3 && recoverVideo()) return;
-            fail(error && error.code === 2
-                ? 'The stream disconnected. Check your connection or try again.'
-                : 'Windows could not play this stream. Try an HLS or MPEG-TS channel.');
+            if (error?.code === 2) fail('The stream disconnected. Check your connection or try again.', 0);
+            else fail('Windows could not play this stream. Check the video format and available codecs.');
         }
 
         Promise.resolve().then(() => network.media(channel)).then(async address => {
@@ -208,7 +278,7 @@
             if (format === 'hls') playHls();
             else if (format === 'ts' || format === 'm2ts') playTransportStream();
             else playNative();
-        }).catch(() => fail('The Windows media connection could not be opened. Check your connection and try again.'));
+        }).catch(() => fail('The Windows media connection could not be opened. Check your connection and try again.', 0));
 
         return { stop, mediaError, isReady: () => prepared };
     }

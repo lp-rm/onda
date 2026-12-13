@@ -1,6 +1,27 @@
 # Onda Live
 
-Onda Live plays live channels from your own M3U playlist or Xtream Codes account. The Android build includes a remote-first interface for Android TV and Google TV. The LG and Samsung versions use their TV platforms’ media players.
+Onda Live plays live TV from your own M3U playlist or Xtream Codes account. On Android and Windows you can also browse movies and series from compatible providers. The Android app adapts to a touchscreen or a TV remote.
+
+<table>
+  <tr>
+    <td rowspan="2" width="35%" align="center">
+      <a href="docs/screenshots/android-phone.png"><img src="docs/screenshots/android-phone.png" alt="Android phone showing sample channel search results and program progress in Night mode" width="100%"></a><br>
+      <strong>Android phone · Search in Night mode</strong>
+    </td>
+    <td width="65%" align="center">
+      <a href="docs/screenshots/windows.png"><img src="docs/screenshots/windows.png" alt="Onda on Windows with Onda One featured above the live channel list" width="100%"></a><br>
+      <strong>Windows · Live TV and guide</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="docs/screenshots/android-tv.png"><img src="docs/screenshots/android-tv.png" alt="Android TV simulation with Onda One selected in the Highlights group" width="100%"></a><br>
+      <strong>Android TV · Channel groups (simulation)</strong>
+    </td>
+  </tr>
+</table>
+
+The screenshots use fictional channels and schedules. Onda doesn’t include a TV subscription.
 
 ## Downloads and compatibility
 
@@ -8,11 +29,11 @@ Onda Live plays live channels from your own M3U playlist or Xtream Codes account
 | --- | --- | --- | --- |
 | Android phones and tablets | **1.5.14** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
 | Android TV and Google TV | **1.5.14** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Windows PC | **1.5.16** | [Build for x64 or ARM64](#build-from-source) | 64-bit Windows 10 or 11 |
 | LG webOS TV | 1.1.0 | [Build the LG packages](#build-from-source) | webOS TV 5.x or later, generally 2020 models onward |
 | Samsung Tizen TV | 1.1.0 | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
-| Windows PC | 1.0.0 | [Build for x64 or ARM64](#build-from-source) | 64-bit Windows 10 or 11 |
 
-**LG, Samsung and Windows are on older builds.** They support live TV, search, favorites and the program guide. Only Android currently offers movies and shows, Night mode, saved group searches, custom favorite order and automatic update downloads.
+**LG and Samsung are on older builds.** They support live TV, search, favorites and the program guide. Android and Windows also offer Night mode, group search with position recall, pinned groups and custom favorite order. Automatic update downloads are available on Android only.
 
 The LG package choices set the resolution of the **menus**. Video quality depends on the TV and stream. For a brand that sells TVs with different systems, use the row for the operating system shown in the TV settings. [LG model years](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine) · [LG graphics and video resolution](https://webostv.developer.lge.com/develop/specifications/app-resolution) · [Samsung model years](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
 
@@ -22,11 +43,13 @@ GitHub releases provide the Android APK. For in-app updates on phones, tablets a
 
 ### Windows
 
-1. Follow the [Windows build steps](#build-from-source). In `build/desktop`, choose the x64 ZIP for most Intel or AMD PCs, or ARM64 for Windows on Arm. Check **Settings → System → About → System type** if you’re unsure.
-2. Right-click the ZIP, choose **Extract All**, and open **Onda Live.exe** in the extracted folder. Keep the extracted files together. This is a portable, unsigned build.
+1. If you already have the Windows ZIP, skip the [build steps](#build-from-source). Choose `Onda-Live-Windows-x64.zip` for Intel or AMD PCs, or `Onda-Live-Windows-arm64.zip` for Windows on Arm. Check **Settings → System → About → System type** if you’re unsure.
+2. Right-click the ZIP, choose **Extract All**, and open **Onda Live.exe** in the extracted folder. Keep the extracted files together, including `resources/vlc`. This portable, unsigned build includes libVLC 3.0.24. You don’t need to install VLC separately.
 3. Choose **Add playlist** and connect with **Xtream Codes** or add an **M3U** URL or file. Choose **Remember on this PC** to keep the playlist between sessions. Windows encrypts the saved library for your account.
 
-The Windows player supports HLS, MPEG-TS, and compatible MP4 streams. During playback, use **F** for fullscreen and **M** to mute. Use **Esc** to close a panel or return to the channel list.
+To update, close Onda and extract the newer ZIP into a fresh folder. Open **Onda Live.exe** there and update any shortcut you created. Your saved library stays with your Windows account.
+
+The Windows player supports HLS, MPEG-TS, MP4 and MKV. Press **K** to play or pause, **F** for fullscreen, **M** to mute and **Esc** to go back. For seekable movies and episodes, drag the timeline or press **J** or **L** to jump back or forward 15 seconds. Use **Audio & CC** to choose available tracks and change the subtitle background. Changing the background briefly reloads the video and restores your position in seekable movies and episodes.
 
 ### Android phones and tablets
 
@@ -90,15 +113,17 @@ Samsung developer installs require the signed `.wgt` for the TV. Share the proje
 2. Browse by group, search with partial words from channel names and groups in any order, or use **Favorites** to get back to saved channels. Search ignores case and accents and also accepts lineup numbers on Android phones and tablets, Windows, LG, and Samsung.
 3. Select a channel to watch and use **Channels** in the player to switch streams. On Android phones, tap the full-screen button for landscape playback.
 
-On Android, open **Live TV → All groups**, search for a group and select it. Reopen the group list using the selected group’s name to return to the same search and scroll position. Clear the search to see all groups again.
+On Android and Windows, open **Live TV → All groups**. Search for a group, use the star to pin it to the top, or select its name to browse channels. Reopen the list to return to your search and scroll position.
 
 Select the heart to save a channel. Select it again and choose **Remove** to take the channel out of Favorites. **Cancel** or **Back** keeps it in its original position.
 
-On Android, open **Favorites → Reorder** to change the order of two or more saved channels. On a phone or tablet, use the arrows beside a channel. On Android TV or Google TV, press **OK** to pick up a channel, move it with **Up** or **Down**, then press **OK** to place it. Press **Right** to reach **Save**. Choose **Save** to keep the new order or go back to discard changes.
+On Android and Windows, open **Favorites → Reorder** with two or more saved channels. On Windows, phones and tablets, use the arrows beside a channel and save the order. On Android TV or Google TV, press **OK** to pick up a channel, move it with **Up** or **Down**, then press **OK** to place it. Press **Right** to reach **Save**.
 
-On Android phones and tablets, choose **Live TV only** when adding a large M3U link to keep recognized live channels. Refresh downloads the playlist from the original link and applies the same filter.
+On Windows, Android phones and tablets, choose **Live TV only** when adding a large M3U link to keep recognized live channels. **Refresh** downloads the playlist from the original link and applies the same filter.
 
-On Android, the player automatically retries temporary connection failures while a channel is starting. If the attempts run out, use **Retry** or switch channels.
+On Windows, open **Movies & Shows** to browse categories, search titles or select a season and episode. This requires an Xtream Codes account or a compatible `get.php` playlist link with access to the provider’s catalog.
+
+On Android and Windows, the player retries temporary connection failures while a channel is starting. If the attempts run out, retry manually or switch channels.
 
 On phones and tablets that support picture-in-picture (Android 8.0 and newer), go to **Home** while video is playing to keep it in a floating window. Tap the window to expand or close it. Android’s picture-in-picture permission for Onda Live must be enabled. [Android picture-in-picture](https://developer.android.com/develop/ui/views/picture-in-picture)
 
@@ -115,6 +140,8 @@ Android encrypts the saved library with an Android Keystore key. On LG and Samsu
 The receiver opens the stream URL directly. Compatibility depends on the stream format, the provider’s access rules, and the receiver. [Google Cast media support](https://developers.google.com/cast/docs/media)
 
 ## Program guide
+
+On Windows and Android TV, compatible Xtream providers supply schedules for individual channels. Onda loads listings for the channels in view, preloads nearby ones and caches the results for later visits.
 
 Onda Live looks for a guide link in each playlist and can detect the standard XMLTV endpoint for compatible provider links. To enter or refresh a guide yourself, open **Playlists** and choose **Program guide (EPG)** or **Guide settings** for the playlist.
 
@@ -139,7 +166,7 @@ ares-package -o build/tv/packages-hd build/tv/webos-hd tv/webos/service
 
 Use `build/tv/tizen` as the input for Samsung’s signing step. The LG build bundles `webOSTV.js` from LG’s webOS CLI template for the service connection. [LG JavaScript service reference](https://webostv.developer.lge.com/develop/guides/js-service-usage)
 
-On Windows, install Node.js 22.12 or later, then run the desktop build from the project root.
+On Windows, install Node.js 22.12 or later and Visual Studio 2022 Build Tools with **Desktop development with C++**, the MSVC v143 x64 and ARM64 build tools, and a Windows 10 or 11 SDK. Run the desktop build from the project root.
 
 ```powershell
 npm --prefix desktop ci
@@ -147,6 +174,6 @@ npm --prefix desktop start
 npm --prefix desktop run package
 ```
 
-The packaging command writes the x64 and ARM64 ZIPs to `build/desktop`.
+The first build downloads [VideoLAN.LibVLC.Windows 3.0.24](https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24) and the [matching VLC source archive](https://download.videolan.org/pub/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz) and verifies their checksums. The packaging command writes the x64 and ARM64 ZIPs to `build/desktop`. See `resources/vlc/licenses` for the bundled notices and review the licenses for libVLC and its plugins before redistributing.
 
 The Android demo uses the [Unified Streaming live test feed](https://docs.unified-streaming.com/best-practice/dai.html) and sample streams from the [ExoPlayer demo](https://github.com/google/ExoPlayer/blob/release-v2/demos/main/src/main/assets/media.exolist.json).
