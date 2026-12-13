@@ -15,8 +15,8 @@ Onda Live plays live TV from your own M3U playlist or Xtream Codes account. On A
   </tr>
   <tr>
     <td align="center">
-      <a href="docs/screenshots/android-tv.png"><img src="docs/screenshots/android-tv.png" alt="Android TV simulation with Onda One selected in the Highlights group" width="100%"></a><br>
-      <strong>Android TV · Channel groups (simulation)</strong>
+      <a href="docs/screenshots/android-tv.png"><img src="docs/screenshots/android-tv.png" alt="Android TV showing Onda One selected in the Highlights group" width="100%"></a><br>
+      <strong>Android TV · Channel groups</strong>
     </td>
   </tr>
 </table>
