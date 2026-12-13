@@ -26,4 +26,28 @@ class FavoriteOrderDialogTest {
         assertNull(draft.moveFavorite(channels.last(), 1))
         assertEquals(channels, draft)
     }
+
+    @Test
+    fun `position accepts only whole numbers in the favorites list`() {
+        assertEquals(1, favoritePosition("1", 200))
+        assertEquals(200, favoritePosition("200", 200))
+        for (invalid in listOf("", "0", "201", "-1", "+1", "2.5", "1a", "999999999999")) {
+            assertNull(favoritePosition(invalid, 200))
+        }
+    }
+
+    @Test
+    fun `moving across 200 favorites shifts intervening rows and only changes the draft`() {
+        val original = (1..200).map { Channel(it.toString(), "News", "TV", "") }
+        val draft = original.toMutableList()
+        val picked = original[146]
+        assertEquals(2, draft.moveFavorite(picked, 3 - 147))
+        assertEquals(picked, draft[2])
+        assertEquals(original.filterNot { it == picked }, draft.filterNot { it == picked })
+        assertEquals(199, draft.moveFavorite(picked, 200 - 3))
+        assertEquals(picked, draft.last())
+        assertEquals(0, draft.moveFavorite(picked, 1 - 200))
+        assertEquals(listOf(picked) + (original - picked), draft)
+        assertEquals("147", original[146].id)
+    }
 }

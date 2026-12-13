@@ -133,22 +133,65 @@ window.OndaLibrary = function ({ node, button, channelLogo, setModal, drawDialog
                 closeModal(false);
                 save(order.map(channel => channel.id));
             }));
-        host.append(list, actions);
+        const dialog = node('dialog', 'order-position');
+        dialog.setAttribute('aria-labelledby', 'position-title');
+        const title = node('h2', '', 'Move to position');
+        title.id = 'position-title';
+        const name = node('p', 'dialog-subtitle');
+        const form = node('form');
+        const field = node('label', 'field', 'Position (1–' + order.length + ')');
+        const input = node('input');
+        input.inputMode = 'numeric';
+        field.append(input);
+        const buttons = node('div', 'dialog-actions');
+        const apply = button('Move', 'button primary', 'position-apply');
+        apply.type = 'submit';
+        input.oninput = () => {
+            const position = Number(input.value);
+            apply.disabled = !/^\d+$/.test(input.value) || position < 1 || position > order.length;
+            input.setAttribute('aria-invalid', String(apply.disabled));
+        };
+        buttons.append(button('Cancel', 'button', 'position-cancel', () => dialog.close()), apply);
+        form.append(field, buttons);
+        dialog.onkeydown = event => event.stopPropagation();
+        dialog.append(title, name, form);
+        host.append(list, actions, dialog);
+
+        function moveTo(index, target, step) {
+            order.splice(target, 0, order.splice(index, 1)[0]);
+            draw();
+            const next = list.children[target];
+            const control = step ? next.querySelector('[data-focus="order-' + target + '-' + step + '"]')
+                : next.querySelector('.move-to');
+            (control.disabled ? next.querySelector('.icon-button:enabled') : control).focus();
+            next.scrollIntoView({ block: 'nearest' });
+        }
+        function choosePosition(index) {
+            list.children[index].scrollIntoView({ block: 'nearest' });
+            name.textContent = order[index].name;
+            input.value = String(index + 1);
+            input.oninput();
+            form.onsubmit = event => {
+                event.preventDefault();
+                if (apply.disabled) return;
+                dialog.close();
+                moveTo(index, Number(input.value) - 1);
+            };
+            dialog.showModal();
+            input.select();
+        }
         function draw() {
             const offset = list.scrollTop;
             list.replaceChildren();
             order.forEach((channel, index) => {
                 const item = node('div', 'group-choice order-choice');
-                item.append(channelLogo(channel), node('strong', '', channel.name));
+                item.append(node('small', '', String(index + 1)), channelLogo(channel), node('strong', '', channel.name),
+                    button('Move to…', 'button move-to', 'order-position-' + index, () => choosePosition(index),
+                        'Move ' + channel.name + ' to position'));
                 for (const step of [-1, 1]) {
                     const target = index + step;
-                    const move = button(step === 1 ? '↓' : '↑', 'button icon-button', 'order-' + index + '-' + step, () => {
-                        order.splice(target, 0, order.splice(index, 1)[0]);
-                        draw();
-                        const next = list.children[target];
-                        const control = next.querySelector('[data-focus="order-' + target + '-' + step + '"]');
-                        (control.disabled ? next.querySelector('button:enabled') : control).focus();
-                    }, 'Move ' + channel.name + (step > 0 ? ' down' : ' up'));
+                    const move = button(step === 1 ? '↓' : '↑', 'button icon-button', 'order-' + index + '-' + step,
+                        () => moveTo(index, target, step), 'Move ' + channel.name + (step > 0 ? ' down' : ' up'));
                     move.disabled = target < 0 || target >= order.length;
                     item.append(move);
                 }

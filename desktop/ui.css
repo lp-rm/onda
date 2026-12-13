@@ -213,6 +213,19 @@
 .desktop .group-choice .icon-button[aria-pressed=true] { color: var(--gold-ink); }
 .desktop .group-choice .icon-button:hover { background: var(--raised); }
 .desktop .order-choice .logo { margin-right: 0; }
+.desktop .group-list + .dialog-actions { margin-right: 0; }
+.desktop .order-choice small { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.desktop .order-choice .move-to { min-height: 2rem; padding: .35rem .62rem; font-size: .82rem; }
+.desktop .order-choice:focus-within { background: var(--canvas); }
+.desktop .order-position {
+    width: min(22rem, 90vw); padding: 1.4rem; border: 1px solid var(--outline); border-radius: 1rem;
+    background: var(--panel); color: var(--ink); box-shadow: 0 1.2rem 3.5rem #081f1c55;
+}
+.desktop .order-position::backdrop { background: #0b2421a6; }
+.desktop .order-position .dialog-subtitle { margin: .35rem 0 1rem; overflow-wrap: anywhere; }
+.desktop .order-position input { margin-top: .35rem; }
+.desktop .order-position input[aria-invalid=true] { border-color: #c2593e; }
+.desktop .order-position .dialog-actions { margin-top: 1rem; justify-content: flex-end; }
 .desktop .channel-number { width: auto; min-width: 2.15rem; flex-basis: auto; padding-right: .4rem; }
 .desktop .channel-copy strong { font-size: .96rem; }
 .desktop .channel-copy .programme-current { font-weight: 500; }
