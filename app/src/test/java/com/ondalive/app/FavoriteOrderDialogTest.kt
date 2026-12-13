@@ -50,4 +50,25 @@ class FavoriteOrderDialogTest {
         assertEquals(listOf(picked) + (original - picked), draft)
         assertEquals("147", original[146].id)
     }
+
+    @Test
+    fun `moving a selection uses list order even when marked backwards at the same start`() {
+        val draft = channels.toMutableList()
+        draft.moveFavoritesTo(setOf(channels[2], channels[0]), 1)
+        assertEquals(listOf("a", "c", "b"), draft.map { it.id })
+        assertEquals(listOf("a", "b", "c"), channels.map { it.id })
+    }
+
+    @Test
+    fun `a block of favorites can end exactly at the last slot`() {
+        val draft = (1..200).map { Channel(it.toString(), "News", "TV", "") }.toMutableList()
+        val selected = setOf(draft[146], draft.first(), draft[2])
+        val expected = draft.filterNot { it in selected }
+        val original = draft.toList()
+        draft.moveFavoritesTo(selected, 199)
+        assertEquals(original, draft)
+        draft.moveFavoritesTo(selected, 198)
+        assertEquals(expected, draft.take(197))
+        assertEquals(listOf("1", "3", "147"), draft.drop(197).map { it.id })
+    }
 }

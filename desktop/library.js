@@ -160,9 +160,12 @@ window.OndaLibrary = function ({ node, button, channelLogo, setModal, drawDialog
         function moveTo(index, target, step) {
             order.splice(target, 0, order.splice(index, 1)[0]);
             draw();
+            if (!step) {
+                list.children[index].querySelector('.move-to').focus({ preventScroll: true });
+                return;
+            }
             const next = list.children[target];
-            const control = step ? next.querySelector('[data-focus="order-' + target + '-' + step + '"]')
-                : next.querySelector('.move-to');
+            const control = next.querySelector('[data-focus="order-' + target + '-' + step + '"]');
             (control.disabled ? next.querySelector('.icon-button:enabled') : control).focus();
             next.scrollIntoView({ block: 'nearest' });
         }

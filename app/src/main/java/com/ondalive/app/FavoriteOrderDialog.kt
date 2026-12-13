@@ -1,6 +1,7 @@
 package com.ondalive.app
 
 import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +63,13 @@ internal fun MutableList<Channel>.moveFavorite(channel: Channel, step: Int): Int
     return to
 }
 
+internal fun MutableList<Channel>.moveFavoritesTo(selected: Set<Channel>, position: Int) {
+    val block = filter { it in selected }
+    if (position !in 1..(size - block.size + 1)) return
+    removeAll(selected)
+    addAll(position - 1, block)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FavoriteOrderDialog(
@@ -72,19 +80,18 @@ internal fun FavoriteOrderDialog(
 ) {
     val order = remember(channels) { channels.toMutableStateList() }
     val state = rememberLazyListState()
-    var positioning by remember(channels) { mutableStateOf<Channel?>(null) }
+    var selected by remember(channels) { mutableStateOf(emptySet<Channel>()) }
+    var positioning by remember(channels) { mutableStateOf(false) }
     val save = { onSave(order.map(Channel::id)) }
-    fun move(channel: Channel, step: Int) {
+    fun moveOneStep(channel: Channel, step: Int) {
         val target = order.moveFavorite(channel, step) ?: return
         val viewport = state.layoutInfo
         val visible = viewport.visibleItemsInfo.filter {
             it.offset >= viewport.viewportStartOffset && it.offset + it.size <= viewport.viewportEndOffset
         }
-        // Anchor the viewport by position so moving the first visible channel doesn't scroll the list with it.
         when {
             visible.isEmpty() || target < visible.first().index -> state.requestScrollToItem(target)
             target > visible.last().index -> state.requestScrollToItem(target - visible.size + 1)
-            else -> state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
         }
     }
 
@@ -93,9 +100,14 @@ internal fun FavoriteOrderDialog(
             var moving by remember { mutableStateOf<String?>(null) }
             val first = remember { FocusRequester() }
             val saveFocus = remember { FocusRequester() }
+            BackHandler(enabled = selected.isNotEmpty() && !positioning) { selected = emptySet() }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (moving == null) "← Move to position  ·  OK to pick up  ·  → Save" else "↑ ↓ to move  ·  OK to place  ·  → Save",
+                    when {
+                        moving != null -> "↑ ↓ to move  ·  OK to place  ·  → Save"
+                        selected.isNotEmpty() -> "${selected.size} selected  ·  ← Toggle  ·  OK to move  ·  Back to clear"
+                        else -> "← Select  ·  OK to pick up  ·  → Save"
+                    },
                     Modifier.weight(1f), color = Muted, fontSize = 16.sp,
                 )
                 TvAction("Save", Glyph.Check, Modifier.focusRequester(saveFocus).onFocusChanged {
@@ -103,18 +115,21 @@ internal fun FavoriteOrderDialog(
                 }, onClick = save)
             }
             LazyColumn(state = state, modifier = Modifier.height(274.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                itemsIndexed(order, key = { _, channel -> channel.id }) { index, channel ->
+                // Keep focus on the numbered slot unless the remote is moving a picked-up channel.
+                itemsIndexed(order) { index, channel ->
                     val picked = moving == channel.id
+                    val marked = channel in selected
+                    val focus = if (index == 0) first else remember { FocusRequester() }
+                    if (picked) LaunchedEffect(Unit) { focus.requestFocus() }
                     TvSurface(
-                        Modifier.fillMaxWidth().height(50.dp)
-                            .then(if (index == 0) Modifier.focusRequester(first) else Modifier)
+                        Modifier.fillMaxWidth().height(50.dp).focusRequester(focus)
                             .focusProperties { right = saveFocus }
                             .onPreviewKeyEvent { event ->
                                 val key = event.nativeKeyEvent
                                 if (key.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
                                     if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
                                         moving = null
-                                        positioning = channel
+                                        selected = if (marked) selected - channel else selected + channel
                                     }
                                     return@onPreviewKeyEvent true
                                 }
@@ -124,12 +139,17 @@ internal fun FavoriteOrderDialog(
                                     KeyEvent.KEYCODE_DPAD_DOWN -> 1
                                     else -> return@onPreviewKeyEvent false
                                 }
-                                if (key.action == KeyEvent.ACTION_DOWN) move(channel, step)
+                                if (key.action == KeyEvent.ACTION_DOWN) moveOneStep(channel, step)
                                 true
                             },
-                        selected = picked, onClick = { moving = if (picked) null else channel.id },
+                        selected = picked || marked,
+                        onClick = {
+                            if (selected.isNotEmpty()) positioning = true
+                            else moving = if (picked) null else channel.id
+                        },
                     ) {
                         FavoriteLabel(index, channel, Modifier.weight(1f))
+                        if (marked) OndaIcon(Glyph.Check, "Selected", Modifier.size(22.dp), Teal)
                         if (picked) Text("↑  Moving  ↓", color = GoldInk, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -152,14 +172,17 @@ internal fun FavoriteOrderDialog(
             Text("Tap a channel to choose its position.", Modifier.padding(horizontal = 20.dp),
                 color = Muted, fontSize = 14.sp)
             LazyColumn(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), state = state) {
-                itemsIndexed(order, key = { _, channel -> channel.id }) { index, channel ->
+                itemsIndexed(order) { index, channel ->
                     Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
                         FavoriteLabel(index, channel, Modifier.weight(1f).height(52.dp)
-                            .clickable(role = Role.Button, onClickLabel = "Move to position") { positioning = channel })
+                            .clickable(role = Role.Button, onClickLabel = "Move to position") {
+                                selected = setOf(channel)
+                                positioning = true
+                            })
                         for (step in listOf(-1, 1)) {
                             val enabled = index + step in order.indices
                             val up = step < 0
-                            IconButton(enabled = enabled, onClick = { move(channel, step) }) {
+                            IconButton(enabled = enabled, onClick = { moveOneStep(channel, step) }) {
                                 OndaIcon(Glyph.Down, "Move ${channel.name} ${if (up) "up" else "down"}",
                                     Modifier.rotate(if (up) 180f else 0f), if (enabled) Teal else Border)
                             }
@@ -169,20 +192,23 @@ internal fun FavoriteOrderDialog(
             }
         }
     }
-    positioning?.let { channel ->
-        val current = order.indexOf(channel) + 1
-        MoveToPosition(channel, current, order.size, television, onDismiss = { positioning = null }) { position ->
-            if (position != current) move(channel, position - current)
-            positioning = null
+    if (positioning) {
+        MoveToPosition(order, selected, television, onDismiss = { positioning = false }) { position ->
+            order.moveFavoritesTo(selected, position)
+            positioning = false
+            selected = emptySet()
         }
     }
 }
 
 @Composable
 private fun MoveToPosition(
-    channel: Channel, current: Int, count: Int, television: Boolean,
+    order: List<Channel>, selected: Set<Channel>, television: Boolean,
     onDismiss: () -> Unit, onMove: (Int) -> Unit,
 ) {
+    val single = selected.singleOrNull()
+    val count = order.size - selected.size + 1
+    val label = if (single == null) "Starting position" else "Position"
     var input by remember { mutableStateOf("") }
     val position = favoritePosition(input, count)
     val focus = remember { FocusRequester() }
@@ -196,7 +222,11 @@ private fun MoveToPosition(
         title = { Text("Move to position") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("$current · ${channel.name}", color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (single == null) "${selected.size} channels will move together in list order."
+                    else "${order.indexOf(single) + 1} · ${single.name}",
+                    color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
                 OutlinedTextField(
                     value = input, onValueChange = { input = it },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { event ->
@@ -207,7 +237,7 @@ private fun MoveToPosition(
                         }
                         true
                     },
-                    label = { Text("Position (1–$count)") },
+                    label = { Text("$label (1–$count)") },
                     singleLine = true, isError = input.isNotEmpty() && position == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),

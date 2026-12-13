@@ -1,7 +1,7 @@
 {
   "name": "onda-live-desktop",
   "productName": "Onda Live",
-  "version": "1.5.17",
+  "version": "1.5.18",
   "private": true,
   "scripts": {
     "start": "node build.mjs && electron ../build/desktop/app",

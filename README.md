@@ -27,9 +27,9 @@ The screenshots use fictional channels and schedules. Onda doesn’t include a T
 
 | Platform | Onda version | Download or build | System requirements |
 | --- | --- | --- | --- |
-| Android phones and tablets | **1.5.15** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Android TV and Google TV | **1.5.15** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Windows PC | **1.5.17** | [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.17/Onda-Live-Windows-x64.zip) · [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.17/Onda-Live-Windows-arm64.zip) | 64-bit Windows 10 or 11 |
+| Android phones and tablets | **1.5.16** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android TV and Google TV | **1.5.16** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Windows PC | **1.5.18** | [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-x64.zip) · [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-arm64.zip) | 64-bit Windows 10 or 11 |
 | LG webOS TV | 1.1.0 | [Build the LG packages](#build-from-source) | webOS TV 5.x or later, generally 2020 models onward |
 | Samsung Tizen TV | 1.1.0 | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
 
@@ -43,7 +43,7 @@ GitHub releases provide the Android APK and portable Windows ZIPs. For in-app up
 
 ### Windows
 
-1. Download the [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.17/Onda-Live-Windows-x64.zip) for Intel or AMD PCs, or the [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.17/Onda-Live-Windows-arm64.zip) for Windows on Arm. Check **Settings → System → About → System type** if you’re unsure.
+1. Download the [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-x64.zip) for Intel or AMD PCs, or the [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-arm64.zip) for Windows on Arm. Check **Settings → System → About → System type** if you’re unsure.
 2. Right-click the ZIP, choose **Extract All**, and open **Onda Live.exe** in the extracted folder. Keep the extracted files together, including `resources/vlc`. This portable, unsigned build includes libVLC 3.0.24. You don’t need to install VLC separately.
 3. Choose **Add playlist** and connect with **Xtream Codes** or add an **M3U** URL or file. Choose **Remember on this PC** to keep the playlist between sessions. Windows encrypts the saved library for your account.
 
@@ -117,9 +117,14 @@ On Android and Windows, open **Live TV → All groups**. Search for a group, use
 
 Select the heart to save a channel. Select it again and choose **Remove** to take the channel out of Favorites. **Cancel** or **Back** keeps it in its original position.
 
-On Android and Windows, open **Favorites → Reorder** with two or more saved channels. On Windows, phones and tablets, use the arrows beside a channel and save the order. On Android TV or Google TV, press **OK** to pick up a channel, move it with **Up** or **Down**, then press **OK** to place it. Press **Right** to reach **Save**.
+On Android and Windows, open **Favorites → Reorder** with two or more saved channels. On Windows, phones and tablets, use the arrows beside a channel and save the order.
 
-To jump to a position, tap the channel on a phone or tablet, press **Left** on a highlighted TV channel, or click **Move to…** on Windows. Enter the new position (1 is first), choose **Move**, then save the order.
+On Android TV or Google TV, use the remote to reorder favorites. Press **Right** to reach **Save** when you're done.
+
+- **Move one channel with the arrows.** With nothing selected, press **OK** to pick up a channel, move it with **Up** or **Down**, then press **OK** to place it.
+- **Move one or more channels to a position.** Press **Left** to select or deselect each channel. Press **OK**, enter the starting position and choose **Move**. The channels stay in their current list order. Press **Back** in the list to clear the selection.
+
+On a phone or tablet, tap the channel to enter a position. On Windows, click **Move to…**. Enter the new position (1 is first), choose **Move**, then save the order.
 
 On Windows, Android phones and tablets, choose **Live TV only** when adding a large M3U link to keep recognized live channels. **Refresh** downloads the playlist from the original link and applies the same filter.
 
