@@ -28,18 +28,32 @@ import java.util.zip.Deflater
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-internal enum class OnDemandKind { Movies, Shows }
+enum class OnDemandKind { Movies, Shows }
 
 internal const val OnDemandSearchLimit = 500
 
 internal data class OnDemandCategory(val id: String, val name: String)
 
-internal data class OnDemandTitle(
+data class OnDemandTitle(
     val id: String,
     val name: String,
     val artwork: String?,
     val extension: String?,
 )
+
+data class WatchedTitle(val playlistId: String, val kind: OnDemandKind, val title: OnDemandTitle)
+
+internal fun List<WatchedTitle>.withWatched(item: WatchedTitle): List<WatchedTitle> = buildList {
+    add(item)
+    var count = 1
+    for (previous in this@withWatched) {
+        if (previous.playlistId == item.playlistId && previous.kind == item.kind) {
+            if (previous.title.id == item.title.id || count >= 12) continue
+            count++
+        }
+        add(previous)
+    }
+}
 
 internal data class OnDemandEpisode(
     val id: String,

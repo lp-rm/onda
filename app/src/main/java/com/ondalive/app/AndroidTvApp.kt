@@ -182,6 +182,7 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
                 now = now,
                 active = active,
                 onDemand = page == TvPage.OnDemand,
+                onStarted = model::playbackStarted,
                 onTune = {
                     returnChannel = it.id
                     model.tune(it, model.tuningList)
@@ -226,9 +227,7 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
                 onDemo = model::addDemo,
                 onDemandContent = {
                     browserState.SaveableStateProvider("movies-and-shows") {
-                        TvOnDemand(onDemandSources) { channel ->
-                            model.tune(channel, emptyList(), rememberInRecent = false)
-                        }
+                        TvOnDemand(onDemandSources, snapshot.watched, model::playTitle)
                     }
                 },
                 onTune = {

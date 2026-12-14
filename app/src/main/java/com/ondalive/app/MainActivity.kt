@@ -204,6 +204,7 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
                 active = lifecycleState.isAtLeast(playbackLifecycle),
                 pictureInPicture = pictureInPicture,
                 onDemand = tab == GuideTab.OnDemand,
+                onStarted = model::playbackStarted,
                 xtreamChannel = tab != GuideTab.OnDemand &&
                     snapshot.playlists.any { it.xtream && it.channels.any { channel -> channel.id == tuned.id } },
                 onPipPlayerChanged = { phonePictureInPicture?.setPlayback(it) },
@@ -244,9 +245,7 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
                         val sources = remember(onDemandSources, playlistId) {
                             onDemandSources.sortedByDescending { it.first.id == playlistId }
                         }
-                        PhoneOnDemand(sources, onPlay = { channel ->
-                            model.tune(channel, emptyList(), rememberInRecent = false)
-                        })
+                        PhoneOnDemand(sources, snapshot.watched, model::playTitle)
                     },
                     playlistContent = {
                         PlaylistPanel(
@@ -461,15 +460,29 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         updateGuide(playlist, manual = true)
     }
 
-    fun tune(channel: Channel, lineup: List<Channel>, rememberInRecent: Boolean = true) {
+    private var pendingTitle: WatchedTitle? = null
+
+    fun tune(channel: Channel, lineup: List<Channel>) {
+        pendingTitle = null
         tuningList = lineup
         tuned = channel
-        if (rememberInRecent) {
-            change(snapshot.copy(recent = (listOf(channel.id) + snapshot.recent.filterNot { it == channel.id }).take(24)))
-        }
+        change(snapshot.copy(recent = (listOf(channel.id) + snapshot.recent.filterNot { it == channel.id }).take(24)))
+    }
+
+    internal fun playTitle(channel: Channel, item: WatchedTitle) {
+        pendingTitle = item
+        tuningList = emptyList()
+        tuned = channel
+    }
+
+    internal fun playbackStarted() {
+        val item = pendingTitle ?: return
+        pendingTitle = null
+        change(snapshot.copy(watched = snapshot.watched.withWatched(item)))
     }
 
     fun closePlayer() {
+        pendingTitle = null
         tuned = null
         tuningList = emptyList()
     }
@@ -530,7 +543,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         change(
             snapshot.withFavorites(snapshot.favorites.intersect(channelIds)).copy(
                 playlists = playlists,
-                recent = snapshot.recent.filter { it in channelIds }
+                recent = snapshot.recent.filter { it in channelIds },
+                watched = snapshot.watched.filter { item -> playlists.any { it.id == item.playlistId } },
             )
         )
     }

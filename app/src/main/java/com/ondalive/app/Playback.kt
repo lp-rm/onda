@@ -22,6 +22,19 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import java.util.Locale
 
+internal const val OnDemandStepMs = 5_000L
+
+internal fun timelineStep(position: Long, duration: Long, forward: Boolean): Long =
+    (position + if (forward) OnDemandStepMs else -OnDemandStepMs).coerceIn(0L, duration)
+
+internal fun scrubPosition(start: Float, target: Float, end: Float): Float {
+    if (target <= 0f || target >= end || target == start) return target
+    // Fine control near the thumb, increasing to full travel at either edge.
+    val delta = target - start
+    val fraction = delta / if (delta > 0) end - start else start
+    return start + delta * (.15f + .85f * fraction * fraction)
+}
+
 internal data class PlaybackStatus(
     val loading: Boolean = true,
     val playing: Boolean = false,

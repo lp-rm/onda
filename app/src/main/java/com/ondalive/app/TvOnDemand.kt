@@ -35,7 +35,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 @Composable
-internal fun TvOnDemand(sources: List<Pair<Playlist, XtreamOnDemand>>, onPlay: (Channel) -> Unit) {
+internal fun TvOnDemand(
+    sources: List<Pair<Playlist, XtreamOnDemand>>,
+    watched: List<WatchedTitle>,
+    onPlay: (Channel, WatchedTitle) -> Unit,
+) {
     if (sources.isEmpty()) {
         Text("Add an Xtream playlist in Playlists to browse its movies and shows.", color = Muted, fontSize = 17.sp)
         return
@@ -81,6 +85,7 @@ internal fun TvOnDemand(sources: List<Pair<Playlist, XtreamOnDemand>>, onPlay: (
             }
         }
 
+        if (!searching) RecentTitles(watched, playlist.id, kind, catalog, television = true, onPlay)
         when {
             !searching && categories == null -> OnDemandLoading("Loading categories")
             !searching && categories?.isFailure == true -> OnDemandError("Couldn’t load categories.") { categoryRetry++ }
@@ -164,7 +169,7 @@ internal fun TvOnDemand(sources: List<Pair<Playlist, XtreamOnDemand>>, onPlay: (
                                             onClick = {
                                                 if (kind == OnDemandKind.Movies) {
                                                     playedMovieId = item.id
-                                                    onPlay(catalog.movie(item))
+                                                    onPlay(catalog.movie(item), WatchedTitle(playlist.id, kind, item))
                                                 } else {
                                                     showId = item.id
                                                 }
@@ -194,7 +199,7 @@ internal fun TvOnDemand(sources: List<Pair<Playlist, XtreamOnDemand>>, onPlay: (
                                 items.firstOrNull { it.id == showId }?.let { show ->
                                     TvShowEpisodes(
                                         catalog, show, onDismiss = { showId = null },
-                                        onChoose = { onPlay(catalog.episode(show, it)) },
+                                        onChoose = { onPlay(catalog.episode(show, it), WatchedTitle(playlist.id, kind, show)) },
                                     )
                                 }
                             }
@@ -228,7 +233,7 @@ internal fun TvOnDemand(sources: List<Pair<Playlist, XtreamOnDemand>>, onPlay: (
 }
 
 @Composable
-private fun TvShowEpisodes(
+internal fun TvShowEpisodes(
     catalog: XtreamOnDemand,
     show: OnDemandTitle,
     onDismiss: () -> Unit,

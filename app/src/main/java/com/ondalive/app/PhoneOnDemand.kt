@@ -12,9 +12,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -28,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +42,8 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun PhoneOnDemand(
     sources: List<Pair<Playlist, XtreamOnDemand>>,
-    onPlay: (Channel) -> Unit,
+    watched: List<WatchedTitle>,
+    onPlay: (Channel, WatchedTitle) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (sources.isEmpty()) {
@@ -54,10 +58,13 @@ internal fun PhoneOnDemand(
     var chooseSource by remember { mutableStateOf(false) }
     var chooseCategory by remember { mutableStateOf(false) }
     val query = input.trim()
+    val play: (Channel, OnDemandTitle) -> Unit = { channel, title ->
+        onPlay(channel, WatchedTitle(playlist.id, kind, title))
+    }
     val focus = LocalFocusManager.current
     BackHandler(query.isNotEmpty()) { input = ""; focus.clearFocus() }
 
-    Column(modifier.fillMaxSize()) {
+    val controls: @Composable () -> Unit = {
         val shape = RoundedCornerShape(16.dp)
         Row(
             Modifier.padding(horizontal = 20.dp).fillMaxWidth().background(Panel, shape)
@@ -83,11 +90,14 @@ internal fun PhoneOnDemand(
         SearchBox(input, autoFocus = false, placeholder = if (kind == OnDemandKind.Movies) "Search movies" else "Search shows") {
             input = it
         }
+        if (query.isEmpty()) RecentTitles(watched, playlist.id, kind, catalog, television = false, onPlay)
+    }
 
+    val results: @Composable () -> Unit = {
         if (query.isNotEmpty()) {
             // Typing more characters must not restart a large catalog download.
             CatalogLoad(catalog, kind, label = "search index", load = { catalog.prepareSearch(kind) }) {
-                CatalogTitles(catalog, kind, null, query, onPlay)
+                CatalogTitles(catalog, kind, null, query, play)
             }
         } else {
             CatalogLoad(catalog, kind, label = "categories", load = { catalog.categories(kind) }) { categories ->
@@ -113,8 +123,20 @@ internal fun PhoneOnDemand(
                         }
                     }
                 }
-                CatalogTitles(catalog, kind, category?.id, "", onPlay)
+                CatalogTitles(catalog, kind, category?.id, "", play)
             }
+        }
+    }
+    val screen = LocalConfiguration.current
+    if (screen.screenHeightDp < 500 && screen.screenWidthDp > screen.screenHeightDp) {
+        Row(modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxWidth(.42f).verticalScroll(rememberScrollState())) { controls() }
+            Column(Modifier.weight(1f)) { results() }
+        }
+    } else {
+        Column(modifier.fillMaxSize()) {
+            controls()
+            results()
         }
     }
     if (chooseSource) {
@@ -133,7 +155,7 @@ private fun CatalogTitles(
     kind: OnDemandKind,
     category: String?,
     query: String,
-    onPlay: (Channel) -> Unit,
+    onPlay: (Channel, OnDemandTitle) -> Unit,
 ) {
     val focus = LocalFocusManager.current
     val searching = query.isNotEmpty()
@@ -163,7 +185,7 @@ private fun CatalogTitles(
                 Column(
                     Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
                         focus.clearFocus()
-                        if (kind == OnDemandKind.Movies) onPlay(catalog.movie(title)) else showId = title.id
+                        if (kind == OnDemandKind.Movies) onPlay(catalog.movie(title), title) else showId = title.id
                     },
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -176,12 +198,22 @@ private fun CatalogTitles(
         }
         if (showId != null) {
             titles.firstOrNull { it.id == showId }?.let { show ->
-                CatalogSheet(show.name, { showId = null }) {
-                    CatalogLoad(catalog, show.id, label = "episodes", load = { catalog.seasons(show.id) }) { seasons ->
-                        PhoneEpisodes(seasons) { onPlay(catalog.episode(show, it)) }
-                    }
-                }
+                PhoneShowEpisodes(catalog, show, { showId = null }) { onPlay(catalog.episode(show, it), show) }
             }
+        }
+    }
+}
+
+@Composable
+internal fun PhoneShowEpisodes(
+    catalog: XtreamOnDemand,
+    show: OnDemandTitle,
+    onDismiss: () -> Unit,
+    onChoose: (OnDemandEpisode) -> Unit,
+) {
+    CatalogSheet(show.name, onDismiss) {
+        CatalogLoad(catalog, show.id, label = "episodes", load = { catalog.seasons(show.id) }) { seasons ->
+            PhoneEpisodes(seasons, onChoose)
         }
     }
 }

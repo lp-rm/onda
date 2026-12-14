@@ -97,6 +97,7 @@ internal fun TvPlayback(
     now: Long,
     active: Boolean,
     onDemand: Boolean = false,
+    onStarted: () -> Unit,
     onTune: (Channel) -> Unit,
     favoriteActions: FavoriteActions,
     onClose: () -> Unit,
@@ -125,8 +126,9 @@ internal fun TvPlayback(
     var panel by remember { mutableStateOf<TvPlayerPanel?>(null) }
     var interaction by remember { mutableIntStateOf(0) }
     var timelineFocused by remember { mutableStateOf(false) }
-    var seekPreview by remember(channel.id) { mutableStateOf<Float?>(null) }
+    var seekPreview by remember(channel.id) { mutableStateOf<Long?>(null) }
     val timelineAvailable = onDemand && !status.live && status.seekable && status.error == null
+    val skipMs = if (onDemand) OnDemandStepMs else 15_000L
 
     fun interact() {
         controls = true
@@ -142,9 +144,9 @@ internal fun TvPlayback(
         interact()
     }
     fun finishTimelineSeek() {
-        val fraction = seekPreview
+        val position = seekPreview
         seekPreview = null
-        if (timelineAvailable && fraction != null) playback.seek((fraction * status.duration).toLong())
+        if (timelineAvailable && position != null) playback.seek(position.coerceIn(0, status.duration))
         interact()
     }
 
@@ -160,6 +162,7 @@ internal fun TvPlayback(
             delay(500)
         }
     }
+    LaunchedEffect(status.playing) { if (onDemand && status.playing) onStarted() }
     LaunchedEffect(status.error, status.ended) { if (status.error != null || status.ended) interact() }
     val previewing = seekPreview != null
     val dialogOpen = panel != null || favoriteActions.pendingRemoval != null
@@ -192,8 +195,8 @@ internal fun TvPlayback(
                 interact()
                 true
             }
-            KeyEvent.KEYCODE_MEDIA_REWIND -> { skip(-15_000); true }
-            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { skip(15_000); true }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> { skip(-skipMs); true }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { skip(skipMs); true }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
                 if (previous != null) tune(previous)
                 true
@@ -264,10 +267,8 @@ internal fun TvPlayback(
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val showProgress = onDemand && status.duration > 0 && status.error == null
-                val progress = if (showProgress) (status.position.toFloat() / status.duration).coerceIn(0f, 1f) else 0f
-                val shownProgress = seekPreview ?: progress
-                val position = seekPreview?.let { (it * status.duration).toLong() }
-                    ?: status.position.coerceAtMost(status.duration)
+                val position = (seekPreview ?: status.position).coerceAtMost(status.duration)
+                val progress = if (showProgress) position.toFloat() / status.duration else 0f
                 val info = status.error ?: when {
                     status.loading && !previewing -> if (onDemand) "Loading video…" else "Tuning in…"
                     showProgress -> "${tvPlaybackTime(position)} / ${tvPlaybackTime(status.duration)}"
@@ -278,8 +279,8 @@ internal fun TvPlayback(
                 if (showProgress && timelineAvailable) {
                     var barUpPressTime by remember(channel.id) { mutableStateOf<Long?>(null) }
                     Slider(
-                        value = shownProgress,
-                        onValueChange = { seekPreview = it },
+                        value = progress,
+                        onValueChange = { seekPreview = (it * status.duration).toLong() },
                         onValueChangeFinished = ::finishTimelineSeek,
                         modifier = Modifier.fillMaxWidth().height(28.dp).focusRequester(timelineFocus)
                             .focusProperties { down = controlsFocus }
@@ -306,13 +307,13 @@ internal fun TvPlayback(
                                     }
                                     return@onPreviewKeyEvent true
                                 }
-                                val step = when (key.keyCode) {
-                                    KeyEvent.KEYCODE_DPAD_LEFT -> -.05f
-                                    KeyEvent.KEYCODE_DPAD_RIGHT -> .05f
+                                val forward = when (key.keyCode) {
+                                    KeyEvent.KEYCODE_DPAD_LEFT -> false
+                                    KeyEvent.KEYCODE_DPAD_RIGHT -> true
                                     else -> return@onPreviewKeyEvent false
                                 }
                                 when (key.action) {
-                                    KeyEvent.ACTION_DOWN -> seekPreview = ((seekPreview ?: progress) + step).coerceIn(0f, 1f)
+                                    KeyEvent.ACTION_DOWN -> seekPreview = timelineStep(seekPreview ?: status.position, status.duration, forward)
                                     KeyEvent.ACTION_UP -> if (key.isCanceled) seekPreview = null else finishTimelineSeek()
                                 }
                                 true
@@ -324,7 +325,7 @@ internal fun TvPlayback(
                             Box(Modifier.size(12.dp)
                                 .background(if (timelineFocused || previewing) Gold else Color.Transparent, CircleShape))
                         },
-                        track = { TvPlaybackProgress(shownProgress, Modifier.clearAndSetSemantics { }) },
+                        track = { TvPlaybackProgress(progress, Modifier.clearAndSetSemantics { }) },
                     )
                 } else if (showProgress) {
                     TvPlaybackProgress(progress)
@@ -367,8 +368,8 @@ internal fun TvPlayback(
                             TvAction("Schedule", Glyph.Clock, player = true) { panel = TvPlayerPanel.Schedule }
                         }
                         if (canSeek) {
-                            TvAction("−15s", player = true) { skip(-15_000) }
-                            TvAction("+15s", player = true) { skip(15_000) }
+                            TvAction("−${skipMs / 1000}s", player = true) { skip(-skipMs) }
+                            TvAction("+${skipMs / 1000}s", player = true) { skip(skipMs) }
                             if (!onDemand && status.live && !status.atLiveEdge) TvAction("Go live", Glyph.Radio, player = true) {
                                 playback.goLive()
                                 interact()

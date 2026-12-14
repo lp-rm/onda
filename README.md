@@ -27,8 +27,8 @@ The screenshots use fictional channels and schedules. Onda doesn’t include a T
 
 | Platform | Onda version | Download or build | System requirements |
 | --- | --- | --- | --- |
-| Android phones and tablets | **1.5.16** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Android TV and Google TV | **1.5.16** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android phones and tablets | **1.5.17** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android TV and Google TV | **1.5.17** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
 | Windows PC | **1.5.18** | [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-x64.zip) · [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-arm64.zip) | 64-bit Windows 10 or 11 |
 | LG webOS TV | 1.1.0 | [Build the LG packages](#build-from-source) | webOS TV 5.x or later, generally 2020 models onward |
 | Samsung Tizen TV | 1.1.0 | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
@@ -129,6 +129,10 @@ On a phone or tablet, tap the channel to enter a position. On Windows, click **M
 On Windows, Android phones and tablets, choose **Live TV only** when adding a large M3U link to keep recognized live channels. **Refresh** downloads the playlist from the original link and applies the same filter.
 
 On Windows, open **Movies & Shows** to browse categories, search titles or select a season and episode. This requires an Xtream Codes account or a compatible `get.php` playlist link with access to the provider’s catalog.
+
+On Android, open **On demand** on a phone or tablet, or **Movies & Shows** on TV. **Recently watched** keeps the last 12 movies and 12 series in separate lists for each playlist on that device. Select a movie to play it from the beginning or a series to choose an episode.
+
+Use **−5s** or **+5s** to skip five seconds in a movie or episode. On TV, press **Up** from the playback controls to focus the timeline, then **Left** or **Right** to move five seconds at a time. On a touchscreen, drag near the playhead for finer control or tap farther along the bar to jump.
 
 On Android and Windows, the player retries temporary connection failures while a channel is starting. If the attempts run out, retry manually or switch channels.
 

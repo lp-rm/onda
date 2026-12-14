@@ -36,6 +36,7 @@ data class LibrarySnapshot(
     val favorites: Set<String> = emptySet(),
     val recent: List<String> = emptyList(),
     val favoriteOrder: List<String> = emptyList(),
+    val watched: List<WatchedTitle> = emptyList(),
 ) {
     fun favoriteChannels(channels: List<Channel>): List<Channel> {
         if (favorites.isEmpty()) return emptyList()

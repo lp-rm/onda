@@ -8,6 +8,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.text.format.DateFormat
 import android.text.format.DateUtils
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -74,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -124,6 +126,7 @@ internal fun PlayerScreen(
     onPipPlayerChanged: (Playback?) -> Unit = {},
     onPipViewChanged: (PlayerView?) -> Unit = {},
     onDemand: Boolean = false,
+    onStarted: () -> Unit,
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -213,6 +216,7 @@ internal fun PlayerScreen(
             delay(500)
         }
     }
+    LaunchedEffect(status.playing) { if (onDemand && status.playing) onStarted() }
     LaunchedEffect(status.ended) {
         if (status.ended) interact()
     }
@@ -372,7 +376,7 @@ internal fun PlayerScreen(
                                 .padding(horizontal = 26.dp, vertical = 12.dp),
                         ) {
                             if (status.seekable && status.error == null) {
-                                TimelineSlider(status, playback::seek) { dragging = it; interact() }
+                                TimelineSlider(status, playback::seek, onDemand) { dragging = it; interact() }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
@@ -432,7 +436,7 @@ internal fun PlayerScreen(
                 }
                 if (status.seekable && status.error == null) {
                     Spacer(Modifier.height(13.dp))
-                    TimelineSlider(status, playback::seek, enabled = !locked) { dragging = it; interact() }
+                    TimelineSlider(status, playback::seek, onDemand, enabled = !locked) { dragging = it; interact() }
                 }
                 Spacer(Modifier.height(19.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -502,7 +506,7 @@ private fun TransportButtons(
             PlayerIconButton(Glyph.Previous, "Previous channel", glass = true, enabled = onPrevious != null,
                 onClick = { onPrevious?.invoke() })
         } else if (status.seekable) {
-            SkipButton("−15s", "Rewind 15 seconds") { onSkip(-15_000) }
+            SkipButton("−5s", "Rewind 5 seconds") { onSkip(-OnDemandStepMs) }
         }
         Box(
             Modifier.size(70.dp).clip(CircleShape).background(PlayerInk)
@@ -517,7 +521,7 @@ private fun TransportButtons(
             PlayerIconButton(Glyph.Next, "Next channel", glass = true, enabled = onNext != null,
                 onClick = { onNext?.invoke() })
         } else if (status.seekable) {
-            SkipButton("+15s", "Forward 15 seconds") { onSkip(15_000) }
+            SkipButton("+5s", "Forward 5 seconds") { onSkip(OnDemandStepMs) }
         }
     }
 }
@@ -557,26 +561,45 @@ private fun StreamError(message: String, retry: () -> Unit, onDemand: Boolean, m
 private fun TimelineSlider(
     status: PlaybackStatus,
     seek: (Long) -> Unit,
+    onDemand: Boolean,
     enabled: Boolean = true,
     onDragging: (Boolean) -> Unit,
 ) {
     var preview by remember { mutableStateOf<Float?>(null) }
+    var dragStart by remember { mutableStateOf<Float?>(null) }
     val end = status.duration.toFloat().coerceAtLeast(1f)
     val shownPosition = preview?.toLong() ?: status.position
     Slider(
         value = (preview ?: status.position.toFloat()).coerceIn(0f, end),
         onValueChange = {
-            if (preview == null) onDragging(true)
-            preview = it
+            if (preview == null) {
+                onDragging(true)
+                val start = status.position.toFloat()
+                if (onDemand && kotlin.math.abs(it - start) < end * .1f) dragStart = start
+            }
+            preview = dragStart?.let { start -> scrubPosition(start, it, end) } ?: it
         },
         onValueChangeFinished = {
             preview?.let { seek(it.toLong()) }
             preview = null
+            dragStart = null
             onDragging(false)
         },
         valueRange = 0f..end,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(26.dp).semantics { contentDescription = "Playback position" },
+        modifier = Modifier.fillMaxWidth().height(26.dp).onPreviewKeyEvent { event ->
+            val key = event.nativeKeyEvent
+            if (!onDemand || !enabled) return@onPreviewKeyEvent false
+            val forward = when (key.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> false
+                KeyEvent.KEYCODE_DPAD_RIGHT -> true
+                else -> return@onPreviewKeyEvent false
+            }
+            if (key.action == KeyEvent.ACTION_DOWN) {
+                seek(timelineStep(status.position, status.duration, forward))
+            }
+            true
+        }.semantics { contentDescription = "Playback position" },
         colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Gold,
             inactiveTrackColor = PlayerInk.copy(alpha = .20f)),
     )

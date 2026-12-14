@@ -41,6 +41,7 @@ class Library(context: Context) {
                     favorites = json.optJSONArray("favorites").readStrings().toSet(),
                     favoriteOrder = json.optJSONArray("favoriteOrder").readStrings(),
                     recent = json.optJSONArray("recent").readStrings(),
+                    watched = json.optJSONArray("watched").mapObjects(::decodeWatchedTitle),
                 )
             } catch (_: FileNotFoundException) {
                 LibrarySnapshot()
@@ -64,6 +65,7 @@ class Library(context: Context) {
                 .put("favorites", JSONArray(snapshot.favorites))
                 .put("favoriteOrder", JSONArray(snapshot.favoriteOrder))
                 .put("recent", JSONArray(snapshot.recent))
+                .put("watched", JSONArray(snapshot.watched.map(::encodeWatchedTitle)))
             try {
                 val encrypted = LibraryCipher.encrypt(json.toString().toByteArray(Charsets.UTF_8))
                 val output = file.startWrite()
@@ -279,6 +281,21 @@ private fun encodePlaylist(playlist: Playlist): JSONObject = JSONObject()
             .put("tvgId", channel.tvgId)
             .put("tvgName", channel.tvgName)
     }))
+
+internal fun encodeWatchedTitle(item: WatchedTitle): JSONObject = JSONObject()
+    .put("playlist", item.playlistId)
+    .put("series", item.kind == OnDemandKind.Shows)
+    .put("id", item.title.id)
+    .put("name", item.title.name)
+    .put("artwork", item.title.artwork)
+    .put("extension", item.title.extension)
+
+internal fun decodeWatchedTitle(item: JSONObject) = WatchedTitle(
+    item.getString("playlist"),
+    if (item.getBoolean("series")) OnDemandKind.Shows else OnDemandKind.Movies,
+    OnDemandTitle(item.getString("id"), item.getString("name"),
+        item.readOptionalString("artwork"), item.readOptionalString("extension")),
+)
 
 private fun JSONObject.readOptionalString(key: String): String? = if (isNull(key)) null else getString(key)
 
