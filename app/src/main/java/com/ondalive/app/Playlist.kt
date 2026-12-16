@@ -16,6 +16,8 @@ data class Channel(
     val mimeType: String? = null,
     val tvgId: String? = null,
     val tvgName: String? = null,
+    val sources: List<QualitySource> = emptyList(),
+    val qualityKey: String = "",
 )
 
 data class Playlist(
@@ -28,6 +30,7 @@ data class Playlist(
     val xtream: Boolean = false,
     val liveOnly: Boolean = false,
 ) {
+    internal val groupedChannels by lazy { groupChannels(this) }
     val guideUrl: String? get() = epgOverride ?: epgUrl
 }
 

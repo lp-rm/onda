@@ -27,8 +27,8 @@ The screenshots use fictional channels and schedules. Onda doesn’t include a T
 
 | Platform | Onda version | Download or build | System requirements |
 | --- | --- | --- | --- |
-| Android phones and tablets | **1.5.18** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Android TV and Google TV | **1.5.18** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android phones and tablets | **1.5.19** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android TV and Google TV | **1.5.19** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
 | Windows PC | **1.5.19** | [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-x64.zip) · [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-arm64.zip) | 64-bit Windows 10 or 11 |
 | LG webOS TV | 1.1.0 | [Build the LG packages](#build-from-source) | webOS TV 5.x or later, generally 2020 models onward |
 | Samsung Tizen TV | 1.1.0 | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
@@ -38,6 +38,12 @@ The screenshots use fictional channels and schedules. Onda doesn’t include a T
 The LG package choices set the resolution of the **menus**. Video quality depends on the TV and stream. For a brand that sells TVs with different systems, use the row for the operating system shown in the TV settings. [LG model years](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine) · [LG graphics and video resolution](https://webostv.developer.lge.com/develop/specifications/app-resolution) · [Samsung model years](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
 
 GitHub releases provide the Android APK and portable Windows ZIPs. For in-app updates on phones, tablets and TVs, [allow Onda Live to install updates](#android-updates). For LG and Samsung, [build the package locally](#build-from-source).
+
+### Channel quality on Android
+
+In **Playlists → Channel quality**, Onda defaults to **Highest available**. Matching versions of a channel share one row when their playlist, group, name and guide ID agree and the quality labels are unambiguous. Choose a quality in the player to remember it for that channel. If playback fails, Onda tries another stream without changing your preference.
+
+Your favorites keep their original stream IDs. If several favorites share a row, Onda shows it at the first saved position. Reordering or removing that row affects all its saved versions. Choose **Grouping off** to manage them individually.
 
 ## Install
 

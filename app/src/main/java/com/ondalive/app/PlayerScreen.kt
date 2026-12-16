@@ -106,7 +106,7 @@ import java.util.Locale
 private val Glass = PlayerPanel.copy(alpha = .87f)
 private val PlayerDivider = PlayerMuted.copy(alpha = .23f)
 
-private enum class PlayerSheet { Channels, Tracks, Timing }
+private enum class PlayerSheet { Quality, Channels, Tracks, Timing }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -243,6 +243,7 @@ internal fun PlayerScreen(
         }
     }
 
+    val openQuality = { sheet = PlayerSheet.Quality; interact() }
     val openChannels = { sheet = PlayerSheet.Channels; interact() }
     val openTracks = { sheet = PlayerSheet.Tracks; interact() }
     val openSchedule = { sheet = null; interact(); onSchedule(channel) }
@@ -388,6 +389,7 @@ internal fun PlayerScreen(
                                 }
                                 Spacer(Modifier.weight(1f))
                                 if (hasTrackOptions) PlayerIconButton(Glyph.Captions, "Audio and subtitles", onClick = openTracks)
+                                playback.quality?.let { PlayerAction(Glyph.Filter, it.label, onClick = openQuality) }
                                 if (!onDemand) PlayerAction(Glyph.Playlist, "Channels", onClick = openChannels)
                                 PlayerIconButton(Glyph.Expand, "Exit full screen", onClick = ::rotate)
                             }
@@ -425,6 +427,7 @@ internal fun PlayerScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (live) LivePill(status.atLiveEdge)
+                    playback.quality?.let { PlayerAction(Glyph.Filter, it.label, enabled = !locked, onClick = openQuality) }
                     Text(channel.group, color = PlayerMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -476,6 +479,7 @@ internal fun PlayerScreen(
     }
 
     when (sheet.takeUnless { pictureInPicture }) {
+        PlayerSheet.Quality -> QualitySheet(channel, playback) { sheet = null }
         PlayerSheet.Channels -> ChannelSheet(channels, channel, favorites, schedules, nowMillis,
             onDismiss = { sheet = null }, onTune = ::tune)
         PlayerSheet.Timing -> SubtitleTimingDialog(playback) { sheet = null }
@@ -758,6 +762,24 @@ private fun PlayerAction(
     ) {
         PlaybackIcon(glyph, foreground, Modifier.size(18.dp))
         Text(label, color = foreground, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+    }
+}
+
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QualitySheet(channel: Channel, playback: Playback, close: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = PlayerPanel, contentColor = PlayerInk) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp)) {
+            Text("Stream quality", color = PlayerInk, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("Onda remembers your choice for this channel.", color = PlayerMuted, fontSize = 14.sp)
+            channel.sources.forEach { source ->
+                TrackOption(source.label, playback.quality == source) {
+                    playback.selectQuality(source)
+                    close()
+                }
+            }
+        }
     }
 }
 

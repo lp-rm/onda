@@ -76,6 +76,11 @@ internal class Playback(context: Context, enableCast: Boolean = false, private v
     var status by mutableStateOf(PlaybackStatus())
         private set
 
+    private val qualityPrefs = appContext.getSharedPreferences(QualityPrefs, Context.MODE_PRIVATE)
+    private var row: Channel? = null
+    private var remaining = emptyList<QualitySource>()
+    var quality by mutableStateOf<QualitySource?>(null)
+        private set
     private var channel: Channel? = null
     private var xtreamChannel = false
     private var mimeType: String? = null
@@ -91,13 +96,29 @@ internal class Playback(context: Context, enableCast: Boolean = false, private v
     val castDeviceName get() = cast?.deviceName
 
     fun tune(channel: Channel, xtreamChannel: Boolean = false) {
+        row = channel
+        this.xtreamChannel = xtreamChannel
+        remaining = channel.qualityOrder(qualityPrefs.getString(channel.qualityKey, null), qualityPrefs.getInt("mode", 0))
+        playSource(channel)
+    }
+
+    fun selectQuality(source: QualitySource) {
+        val group = row ?: return
+        if (source !in group.sources) return
+        qualityPrefs.edit().putString(group.qualityKey, source.label).apply()
+        if (source != quality || status.error != null) tune(group, xtreamChannel)
+    }
+
+    private fun playSource(group: Channel) {
+        quality = remaining.firstOrNull()
+        remaining = remaining.drop(1)
+        val channel = quality?.channel ?: group
         saveProgress()
         started = false
         sync.select(null)
         sync.offsets.clear()
         history?.find(channel.id)?.let { sync.offsets.putAll(it.delays) }
         this.channel = channel
-        this.xtreamChannel = xtreamChannel
         mimeType = channel.mimeType
         triedHls = false
         recoveredLiveWindow = false
@@ -191,7 +212,7 @@ internal class Playback(context: Context, enableCast: Boolean = false, private v
             wantsPlayback = true
             cast?.tune(current, mimeType, xtreamChannel, autoplay = true, force = true)
         } else {
-            tune(current, xtreamChannel)
+            tune(row ?: current, xtreamChannel)
         }
     }
 
@@ -301,6 +322,10 @@ internal class Playback(context: Context, enableCast: Boolean = false, private v
             mimeType = MimeTypes.APPLICATION_M3U8
             prepare(current)
             return
+        }
+        // Media3 has exhausted the current source's retries. Never persist an automatic fallback.
+        if (remaining.isNotEmpty() && foreground && wantsPlayback) {
+            row?.let { playSource(it); return }
         }
         val message = when (error.errorCode) {
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,

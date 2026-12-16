@@ -586,7 +586,8 @@ private fun ChannelRow(
                 else -> channel.group
             }
             if (detail.isNotBlank()) {
-                Text(detail, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val prefix = if (channel.sources.isEmpty()) "" else channel.qualitySummary + "  ·  "
+                Text(prefix + detail, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (current != null) {
                 ProgrammeProgress(current, nowMillis, Modifier.padding(top = 5.dp))

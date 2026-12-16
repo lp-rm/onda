@@ -48,7 +48,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.Log as Media3Log
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel as CoroutineChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -145,7 +147,7 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val pictureInPicture = phonePictureInPicture?.videoOnly == true
     val playbackLifecycle = if (phonePictureInPicture == null) Lifecycle.State.RESUMED else Lifecycle.State.STARTED
-    val snapshot = model.snapshot
+    val snapshot = model.display
     val channels = remember(snapshot.playlists) { snapshot.playlists.flatMap(Playlist::channels) }
     val allSchedules = remember(model.guides) {
         buildMap { model.guides.values.forEach { putAll(it.programmes) } }
@@ -252,7 +254,9 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
                     },
                     playlistContent = {
                         PlaylistPanel(
-                            playlists = snapshot.playlists,
+                            playlists = model.snapshot.playlists,
+                            qualityMode = model.qualityMode,
+                            onQuality = model::setQualityMode,
                             busy = model.working,
                             onImport = {
                                 model.clearImportError()
@@ -340,6 +344,23 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         private set
     var snapshot by mutableStateOf(LibrarySnapshot())
         private set
+    private val qualityPrefs = application.getSharedPreferences(QualityPrefs, 0)
+    internal var qualityMode by mutableStateOf(qualityPrefs.getInt("mode", 0))
+        private set
+    private var groups = ChannelGroups(emptyList())
+    internal var display by mutableStateOf(snapshot)
+        private set
+
+    internal fun setQualityMode(mode: Int) {
+        qualityPrefs.edit().putInt("mode", mode).apply()
+        qualityMode = mode
+        updateDisplay()
+    }
+
+    private fun updateDisplay() {
+        display = if (qualityMode == qualityModes.lastIndex) snapshot else groups.display(snapshot)
+    }
+
     var loading by mutableStateOf(true)
         private set
     var working by mutableStateOf(false)
@@ -358,7 +379,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     init {
         viewModelScope.launch {
             try {
-                snapshot = library.load()
+                val loaded = library.load()
+                groups = withContext(Dispatchers.Default) { ChannelGroups(loaded.playlists) }
+                snapshot = loaded
+                updateDisplay()
                 history.load(snapshot.playlists.map { it.id }.toSet())
                 snapshot.playlists.forEach { updateGuide(it) }
             } catch (failure: Exception) {
@@ -394,6 +418,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             try {
                 val playlist = read()
+                withContext(Dispatchers.Default) { playlist.groupedChannels }
                 put(playlist)
                 importedPlaylist = playlist
             } catch (failure: Exception) {
@@ -424,7 +449,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         working = true
         viewModelScope.launch {
             try {
-                put(library.refresh(playlist))
+                val refreshed = library.refresh(playlist)
+                withContext(Dispatchers.Default) { refreshed.groupedChannels }
+                put(refreshed)
                 notices.trySend("${playlist.name} was refreshed")
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
@@ -463,7 +490,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun loadFullGuide(playlist: Playlist) {
         if (guides[playlist.id]?.loading == true) return
         notices.trySend("Loading the full guide…")
-        updateGuide(playlist, manual = true)
+        snapshot.playlists.find { it.id == playlist.id }?.let { updateGuide(it, manual = true) }
     }
 
     private var pendingTitle: WatchedTitle? = null
@@ -497,12 +524,15 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun setFavorite(channel: Channel, saved: Boolean) {
         val favorites = snapshot.favorites
-        change(snapshot.withFavorites(if (saved) favorites + channel.id else favorites - channel.id))
+        change(snapshot.withFavorites(if (saved) favorites + channel.id
+            else favorites - channel.id - channel.sources.map { it.channel.id }.toSet()))
     }
 
     fun reorderFavorites(ids: List<String>) {
-        if (ids.size == snapshot.favorites.size && ids.toSet() == snapshot.favorites) {
-            change(snapshot.copy(favoriteOrder = ids))
+        if (ids.size != display.favorites.size || ids.toSet() != display.favorites) return
+        val order = if (qualityMode == qualityModes.lastIndex) ids else groups.reordered(snapshot, ids)
+        if (order.size == snapshot.favorites.size && order.toSet() == snapshot.favorites) {
+            change(snapshot.copy(favoriteOrder = order))
         }
     }
 
@@ -559,7 +589,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private fun change(next: LibrarySnapshot) {
         if (next == snapshot) return
+        if (next.playlists !== snapshot.playlists) groups = ChannelGroups(next.playlists)
         snapshot = next
+        updateDisplay()
         saves.trySend(next)
     }
 }

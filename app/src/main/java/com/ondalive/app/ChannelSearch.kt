@@ -26,6 +26,9 @@ internal class ChannelSearch(channels: List<Channel>) {
 
     fun matches(channel: Channel, terms: List<String>): Boolean {
         val text = searchableText.getValue(channel.id)
-        return terms.all { it in text }
+        return terms.all { it in text } || channel.sources.any { source ->
+            val original = normalizeSearchText("${source.channel.name} ${channel.group}")
+            terms.all { it in original }
+        }
     }
 }

@@ -64,7 +64,7 @@ import kotlinx.coroutines.delay
 import java.util.Date
 import java.util.Locale
 
-private enum class TvPlayerPanel { Channels, Tracks, Timing, Schedule }
+private enum class TvPlayerPanel { Quality, Channels, Tracks, Timing, Schedule }
 internal const val SubtitleBackgroundPreference = "subtitle-background"
 
 @OptIn(UnstableApi::class)
@@ -350,6 +350,9 @@ internal fun TvPlayback(
                     }
                     if (!onDemand) {
                         TvAction("Next", Glyph.Next, enabled = next != null, player = true) { next?.let(::tune) }
+                        playback.quality?.let { source ->
+                            TvAction(source.label, Glyph.Filter, player = true) { panel = TvPlayerPanel.Quality }
+                        }
                         TvAction("Channels", Glyph.Playlist, enabled = channels.isNotEmpty(), player = true) { panel = TvPlayerPanel.Channels }
                     }
                 }
@@ -389,6 +392,12 @@ internal fun TvPlayback(
 
     FavoriteRemovalDialog(favoriteActions, television = true, player = true)
     when (panel) {
+        TvPlayerPanel.Quality -> TvPicker("Stream quality", channel.sources.map { it.label },
+            channel.sources.indexOfFirst { it == playback.quality }, player = true, onDismiss = { panel = null }) {
+            playback.selectQuality(channel.sources[it])
+            panel = null
+            interact()
+        }
         TvPlayerPanel.Channels -> {
             val names = remember(channels) { channels.map(Channel::name) }
             TvPicker("Channel lineup", names, index, player = true, onDismiss = { panel = null }) { choice ->

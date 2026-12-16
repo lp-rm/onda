@@ -91,7 +91,7 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
     val notices = remember { SnackbarHostState() }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
-    val snapshot = model.snapshot
+    val snapshot = model.display
     val onDemandSources = remember(snapshot.playlists) {
         snapshot.playlists.mapNotNull { playlist -> XtreamOnDemand.from(playlist)?.let { playlist to it } }
     }
@@ -193,7 +193,9 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
         } else {
             TvBrowser(
                 page = page,
-                playlists = snapshot.playlists,
+                playlists = model.snapshot.playlists,
+                qualityMode = model.qualityMode,
+                onQuality = model::setQualityMode,
                 channels = filtered,
                 favorites = snapshot.favorites,
                 schedules = schedules,
@@ -277,6 +279,8 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
 @Composable
 private fun TvBrowser(
     page: TvPage,
+    qualityMode: Int,
+    onQuality: (Int) -> Unit,
     playlists: List<Playlist>,
     channels: List<Channel>,
     favorites: Set<String>,
@@ -304,6 +308,11 @@ private fun TvBrowser(
     onTune: (Channel) -> Unit,
     favoriteActions: FavoriteActions,
 ) {
+    var qualityOpen by remember { mutableStateOf(false) }
+    if (qualityOpen) TvPicker("Channel quality", qualityModes, qualityMode, onDismiss = { qualityOpen = false }) {
+        onQuality(it)
+        qualityOpen = false
+    }
     val navigationFocus = remember { FocusRequester() }
     val channelFocus = remember { FocusRequester() }
     val restored = remember { returnChannel }
@@ -413,7 +422,10 @@ private fun TvBrowser(
                             TvAction(if (query.isBlank()) "Search" else "Edit search", Glyph.Search, onClick = onSearch)
                         }
                     }
-                    TvPage.Playlists -> TvAction("Add playlist", Glyph.Plus, enabled = !working && !loading, onClick = onImport)
+                    TvPage.Playlists -> {
+                        TvAction("Channel quality", Glyph.Filter) { qualityOpen = true }
+                        TvAction("Add playlist", Glyph.Plus, enabled = !working && !loading, onClick = onImport)
+                    }
                     TvPage.Favorites -> if (channels.size > 1) {
                         TvAction("Reorder", Glyph.Playlist) { reordering = true }
                     }
@@ -454,6 +466,7 @@ private fun TvBrowser(
                                     Text(programme?.title ?: channel.group, color = if (programme == null) Muted else Teal, fontSize = 13.sp,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
+                                if (channel.sources.isNotEmpty()) Text(channel.qualitySummary, color = Teal, fontSize = 13.sp)
                                 if (saved && page != TvPage.Favorites) {
                                     OndaIcon(Glyph.HeartFill, "Favorite", tint = Teal, modifier = Modifier.size(15.dp))
                                 }

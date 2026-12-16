@@ -321,6 +321,8 @@ private fun ImportModePicker(selected: ImportMode, enabled: Boolean, onSelect: (
 
 @Composable
 fun PlaylistPanel(
+    qualityMode: Int,
+    onQuality: (Int) -> Unit,
     playlists: List<Playlist>,
     busy: Boolean,
     onImport: () -> Unit,
@@ -338,7 +340,18 @@ fun PlaylistPanel(
         item {
             Text("Playlists", fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.3).sp)
             Spacer(Modifier.height(4.dp))
-            Text("Your channel sources, all in one place.", color = Muted, fontSize = 14.sp)
+            var qualityMenu by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { qualityMenu = true }) {
+                    Text("Channel quality · " + qualityModes[qualityMode])
+                    OndaIcon(Glyph.Down, modifier = Modifier.size(18.dp))
+                }
+                DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
+                    qualityModes.forEachIndexed { index, label ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = { onQuality(index); qualityMenu = false })
+                    }
+                }
+            }
             Spacer(Modifier.height(9.dp))
         }
         items(playlists, key = { it.id }) { playlist ->
