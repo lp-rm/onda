@@ -105,6 +105,7 @@
                         const state = JSON.parse(decoder.decode(data));
                         if (state.error || (state.ended && !channel.onDemand)) return fail();
                         if (state.ended) {
+                            controls.ended?.();
                             ended = true;
                             ready = false;
                             video.pause();
@@ -140,6 +141,7 @@
                     watch();
                     if (!ready) {
                         ready = true;
+                        controls.ready?.();
                         if (paused) send('pause', true);
                         callbacks.ready();
                     }
@@ -154,6 +156,7 @@
         return {
             stop, send, isReady: () => ready, mediaError: fail,
             pause(value) {
+                controls.paused?.(value);
                 paused = value;
                 if (!value && ended) start({ ...last, time: 0 });
                 else send('pause', value);

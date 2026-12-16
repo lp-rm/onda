@@ -47,7 +47,17 @@
     background: #102f2b;
     box-shadow: 0 1.2rem 5rem #0005;
 }
-.desktop-tracks::backdrop { background: #011412aa; }
+.desktop-tracks:has(.subtitle-timing:not([hidden])) { margin: 3vh 3vw auto auto; max-height: 92vh; overflow-y: auto; }
+.desktop-tracks::backdrop { background: #01141255; }
+.subtitle-timing { border-top: 1px solid #63877f; margin-top: 1rem; padding-top: 1rem; }
+.subtitle-timing output { color: #ffda84; font-weight: 700; font-variant-numeric: tabular-nums; }
+.subtitle-timing div { display: flex; gap: .5rem; margin-top: .6rem; }
+.subtitle-timing button {
+    flex: 1; background: #214e45; color: inherit; border: 1px solid #63877f;
+    font-weight: 600; font-size: .9rem; border-radius: .65rem; padding: .6rem .25rem;
+}
+.subtitle-timing button:hover:enabled { color: #143831; background: #ffda84; }
+.subtitle-timing small:not(:empty) { display: block; margin-top: .75rem; color: #d3ebe3; }
 .desktop-tracks header, .desktop-tracks label { display: flex; align-items: center; gap: .7rem; }
 .desktop-tracks header { justify-content: space-between; }
 .desktop-tracks h2 { font-size: 1.4rem; letter-spacing: -.03em; }

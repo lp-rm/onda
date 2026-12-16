@@ -22,7 +22,7 @@ await mkdir(join(renderer, 'licenses'), { recursive: true });
 await Promise.all([
     ...['main.cjs', 'preload.cjs', 'host-network.cjs', 'feed.js', 'vlc-host.cjs'].map(file => copyFile(join(desktop, file), join(application, file))),
     copyFile(join(desktop, 'vlc.js'), join(renderer, 'vlc.js')),
-    ...['library.js', 'feed.js', 'catalog.js', 'catalog.css', 'player.css'].map(file => copyFile(join(desktop, file), join(renderer, file))),
+    ...['library.js', 'feed.js', 'watch.js', 'catalog.js', 'catalog.css', 'player.css'].map(file => copyFile(join(desktop, file), join(renderer, file))),
     ...['styles.css', 'data.js', 'playback.js', 'app.js'].map(file => copyFile(join(shared, file), join(renderer, file))),
     copyFile(join(desktop, 'ui.css'), join(renderer, 'desktop.css')),
     copyFile(join(desktop, 'ui.js'), join(renderer, 'desktop.js')),
@@ -38,7 +38,7 @@ await Promise.all([
 ]);
 
 const index = await readFile(join(shared, 'index.html'), 'utf8');
-const scripts = ['hls.js', 'mpegts.js', 'vlc.js', 'desktop-streaming.js', 'playback.js', 'desktop.js', 'feed.js', 'catalog.js', 'library.js', 'app.js'];
+const scripts = ['hls.js', 'mpegts.js', 'vlc.js', 'desktop-streaming.js', 'playback.js', 'watch.js', 'desktop.js', 'feed.js', 'catalog.js', 'library.js', 'app.js'];
 const sharedScripts = /    <script src="playback\.js"><\/script>\s*<script src="app\.js"><\/script>/;
 if (!sharedScripts.test(index) || !index.includes('</head>')) throw new Error('The shared TV page is missing its desktop insertion points.');
 await writeFile(join(renderer, 'index.html'), index

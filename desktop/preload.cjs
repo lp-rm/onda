@@ -21,6 +21,8 @@ if (process.argv.includes('--onda-vlc')) {
 }
 
 contextBridge.exposeInMainWorld('ondaDesktopStore', {
+    readWatch: () => unwrap(ipcRenderer.sendSync('onda:read-watch')),
+    writeWatch: value => unwrap(ipcRenderer.sendSync('onda:write-watch', value)),
     read: () => unwrap(ipcRenderer.sendSync('onda:read-library')),
     write: (value) => unwrap(ipcRenderer.sendSync('onda:write-library', value)),
     readGuide: (key) => ipcRenderer.invoke('onda:read-guide', key).then(unwrap),

@@ -136,7 +136,7 @@
     }
 
     function refreshIndex() {
-        if (desktop) window.OndaCatalog.reset();
+        if (desktop) window.OndaCatalog.reset(playlists, remembered);
         channels = [];
         numbers = Object.create(null);
         owners = Object.create(null);

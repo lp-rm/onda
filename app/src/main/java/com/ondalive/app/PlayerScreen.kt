@@ -106,7 +106,7 @@ import java.util.Locale
 private val Glass = PlayerPanel.copy(alpha = .87f)
 private val PlayerDivider = PlayerMuted.copy(alpha = .23f)
 
-private enum class PlayerSheet { Channels, Tracks }
+private enum class PlayerSheet { Channels, Tracks, Timing }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -131,7 +131,8 @@ internal fun PlayerScreen(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val playback = remember(context) { Playback(context, enableCast = true) }
+    val history = if (onDemand) LocalWatchHistory.current else null
+    val playback = remember(context, history) { Playback(context, enableCast = true, history = history) }
     val preferences = remember(context) { context.getSharedPreferences("onda-phone-playback", Context.MODE_PRIVATE) }
     var showSubtitleBackground by remember(preferences) {
         mutableStateOf(preferences.getBoolean(SubtitleBackgroundPreference, true))
@@ -309,7 +310,7 @@ internal fun PlayerScreen(
             }
 
             androidx.compose.animation.AnimatedVisibility(
-                visible = (controls || status.error != null) && !locked,
+                visible = (controls || status.error != null) && !locked && sheet != PlayerSheet.Timing,
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
@@ -381,6 +382,10 @@ internal fun PlayerScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 if (live) LiveAction(status.atLiveEdge) { playback.goLive(); interact() }
+                                if (onDemand && status.seekable) PlayerAction(Glyph.Refresh, "Start over") {
+                                    playback.seek(0)
+                                    interact()
+                                }
                                 Spacer(Modifier.weight(1f))
                                 if (hasTrackOptions) PlayerIconButton(Glyph.Captions, "Audio and subtitles", onClick = openTracks)
                                 if (!onDemand) PlayerAction(Glyph.Playlist, "Channels", onClick = openChannels)
@@ -444,6 +449,8 @@ internal fun PlayerScreen(
                     if (live && !status.atLiveEdge) {
                         PlayerAction(Glyph.Radio, "Go live", enabled = !locked) { playback.goLive(); interact() }
                     }
+                    if (onDemand && status.seekable) PlayerIconButton(Glyph.Refresh, "Start over", glass = true,
+                        enabled = !locked, onClick = { playback.seek(0); interact() })
                     if (hasTrackOptions && onDemand) {
                         PlayerAction(Glyph.Captions, "Audio & subtitles", enabled = !locked, onClick = openTracks)
                     } else if (hasTrackOptions) {
@@ -471,7 +478,9 @@ internal fun PlayerScreen(
     when (sheet.takeUnless { pictureInPicture }) {
         PlayerSheet.Channels -> ChannelSheet(channels, channel, favorites, schedules, nowMillis,
             onDismiss = { sheet = null }, onTune = ::tune)
+        PlayerSheet.Timing -> SubtitleTimingDialog(playback) { sheet = null }
         PlayerSheet.Tracks -> TrackSheet(audio, captions, showSubtitleBackground,
+            onTiming = if (onDemand && captions.any { it.selected }) ({ sheet = PlayerSheet.Timing }) else null,
             onBackgroundChanged = { show ->
                 showSubtitleBackground = show
                 preferences.edit { putBoolean(SubtitleBackgroundPreference, show) }
@@ -864,6 +873,7 @@ private fun TrackSheet(
     audio: List<PlaybackTrack>,
     captions: List<PlaybackTrack>,
     showSubtitleBackground: Boolean,
+    onTiming: (() -> Unit)?,
     onBackgroundChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onTrack: (Int, PlaybackTrack?) -> Unit,
@@ -882,6 +892,7 @@ private fun TrackSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Audio & subtitles", color = PlayerInk, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.6).sp)
+            if (onTiming != null) PlayerAction(Glyph.Clock, "Subtitle timing", onClick = onTiming)
             if (audio.isNotEmpty()) {
                 TrackHeading("Audio")
                 audio.forEach { track -> TrackOption(track.name, track.selected) { onTrack(C.TRACK_TYPE_AUDIO, track) } }

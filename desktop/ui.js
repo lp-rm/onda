@@ -105,6 +105,9 @@
         if (timeline.hidden || seek.disabled) return;
         time = Math.max(0, Math.min(native ? native.duration : video.duration, time));
         if (native) {
+            cancelScan();
+            native.resume = 0;
+            native.target = time;
             native.time = time;
             native.send("seek", time);
         } else {
@@ -140,6 +143,79 @@
     player.appendChild(tracks);
     var [audio, captions] = tracks.querySelectorAll("select");
     var background = tracks.querySelector("input");
+    const restart = control("desktop-start-over", "Start over", "", () => {
+        seekTo(0);
+        if (native?.ready) window.OndaWatch.save(native.channel, 0, native.duration, false, native.delays);
+    });
+    restart.hidden = true;
+    skipAhead.after(restart);
+    const timing = document.createElement("section");
+    timing.className = "subtitle-timing";
+    timing.hidden = true;
+    timing.innerHTML = '<header>Subtitle timing <output>0.0 s</output></header>' +
+        '<div><button>Earlier −0.1 s</button><button>Later +0.1 s</button></div>' +
+        '<div><button>Auto-sync</button><button>Reset</button><button hidden>Undo</button></div>' +
+        '<small role="status"></small>';
+    tracks.append(timing);
+    const [earlier, later, auto, reset, undo] = timing.querySelectorAll("button");
+    const feedback = timing.querySelector("small");
+    const delay = () => native.delays[native.timedTrack] || 0;
+    let scan, serial = 0;
+    function cancelScan(message = "") {
+        if (scan) {
+            native.send("survey", 0);
+            scan = null;
+            auto.textContent = "Auto-sync";
+        }
+        feedback.textContent = message;
+    }
+    function adjust(value, message, manual = true) {
+        cancelScan(message);
+        if (manual) undo.hidden = true;
+        const ms = Math.max(-30000, Math.min(30000, value));
+        native.delays[native.timedTrack] = ms;
+        native.send("delay", ms);
+        timing.querySelector("output").textContent = (ms > 0 ? "+" : "") + (ms / 1000).toFixed(1) + " s";
+        earlier.disabled = ms <= -30000;
+        later.disabled = ms >= 30000;
+        reset.disabled = !ms;
+    }
+    earlier.onclick = () => adjust(delay() - 100);
+    later.onclick = () => adjust(delay() + 100);
+    reset.onclick = () => adjust(0);
+    auto.onclick = () => {
+        if (scan) return cancelScan();
+        if (video.paused || native.paused) return cancelScan("Play the video to match subtitles.");
+        undo.hidden = true;
+        scan = { id: ++serial, start: native.time, readings: [] };
+        auto.textContent = "Cancel";
+        feedback.textContent = "Matching 30 seconds of dialogue…";
+        native.send("survey", serial);
+    };
+    function analyze(state) {
+        if (scan.id === state.survey) scan.readings.push(...state.readings);
+        const seconds = Math.floor(native.time - scan.start);
+        if (seconds < 31) {
+            feedback.textContent = "Matching dialogue… " + Math.max(0, 30 - seconds) + " s left";
+            return;
+        }
+        const diff = window.OndaWatch.matchDelay(scan.readings);
+        if (diff == null || Math.abs(delay() + diff) > 30000)
+            return cancelScan("No clear match. Try a scene with more dialogue.");
+        if (!diff) return cancelScan("Already in sync.");
+        const before = delay();
+        adjust(before + diff, "Timing adjusted. Check the next few lines.", false);
+        undo.hidden = false;
+        undo.onclick = () => adjust(before);
+    }
+
+    function saveProgress(done = false) {
+        if (!native?.channel?.watch || !native.ready || native.resume || native.target != null ||
+            !native.duration || (!done && native.time < 1)) return;
+        window.OndaWatch.save(native.channel, native.time, native.duration, done, native.delays);
+        native.savedAt = native.time;
+    }
+    window.addEventListener("beforeunload", () => saveProgress());
     var tracksButton = control("desktop-tracks", "Audio & CC", "", function () {
         updateTracks();
         tracks.showModal();
@@ -147,7 +223,10 @@
     media.prepend(tracksButton);
     tracks.querySelector("button").onclick = function () { tracks.close(); };
     tracks.addEventListener("keydown", function (event) { event.stopPropagation(); });
-    tracks.addEventListener("close", function () { player.dispatchEvent(new Event("mousemove")); });
+    tracks.addEventListener("close", function () {
+        if (scan) cancelScan();
+        player.dispatchEvent(new Event("mousemove"));
+    });
 
     function captionTracks() {
         return Array.from(video.textTracks).filter(function (track) {
@@ -170,6 +249,11 @@
     }
 
     function updateTracks() {
+        timing.hidden = !onDemand || !native || native.subtitleId === "-1" || !native.subtitles.length;
+        if (onDemand && native && native.timedTrack !== native.subtitleId) {
+            native.timedTrack = native.subtitleId;
+            adjust(delay());
+        }
         var useAudio = hls && hls.audioTracks.length;
         var useSubs = hls && hls.subtitleTracks.length;
         var voices = native ? native.audio : useAudio ? hls.audioTracks : Array.from(video.audioTracks || []);
@@ -189,6 +273,7 @@
 
     audio.onchange = function () {
         if (native) {
+            cancelScan();
             native.audioId = audio.value;
             native.send("audio", audio.value);
             return;
@@ -201,6 +286,7 @@
         if (native) {
             native.subtitleId = captions.value;
             native.send("subtitle", captions.value);
+            updateTracks();
             return;
         }
         var index = Number(captions.value);
@@ -209,7 +295,11 @@
     };
     background.onchange = function () {
         video.classList.toggle("clear-captions", !background.checked);
-        if (native) native.send("background", background.checked);
+        if (native) {
+            cancelScan();
+            native.timedTrack = null;
+            native.send("background", background.checked);
+        }
         if (saveSettings) saveSettings();
     };
     [video.audioTracks, video.textTracks].forEach(function (list) {
@@ -249,18 +339,47 @@
         get subtitleBackground() { return background.checked; },
         nativeSettings: nativeSettings,
         open: function (channel, send) {
-            native = send ? { send: send, volume: nativeSettings().volume, time: 0,
-                audio: [], subtitles: [], subtitleId: "-1" } : null;
+            const last = channel.watch && window.OndaWatch.find(channel.id);
+            native = send ? { send: send, volume: nativeSettings().volume, time: 0, channel,
+                resume: last && !last.done ? last.time : 0, savedAt: 0, delays: { ...last?.delays },
+                audio: [], subtitles: [], subtitleId: "-1", timedTrack: "-1" } : null;
             scrubbing = false;
             onDemand = Boolean(channel.onDemand);
             updateTimeline();
             updateTracks();
+        },
+        ready: function () { if (native) native.ready = true; },
+        paused: function (paused) {
+            if (!native) return;
+            native.paused = paused;
+            if (paused) { cancelScan(); saveProgress(); }
+        },
+        ended: function () {
+            cancelScan();
+            saveProgress(true);
+            restart.hidden = true;
+            if (native) native.ready = false;
         },
         updateNative: function (state) {
             if (!native) return;
             if (state.time != null) native.time = Math.max(0, state.time);
             if (state.duration != null) native.duration = state.duration;
             if (state.seekable != null) native.seekable = state.seekable;
+            if (onDemand && native.ready && state.time != null) {
+                if (native.target != null && Math.abs(native.target - native.time) < 2) native.target = null;
+                if (native.resume && native.seekable && native.duration > 0) {
+                    if (native.resume < native.duration * .95) {
+                        native.target = native.resume;
+                        native.send("seek", native.resume);
+                    }
+                    native.resume = 0;
+                }
+                restart.hidden = !native.seekable || !native.duration;
+                if (Math.abs(native.time - native.savedAt) >= 15) saveProgress();
+                if (scan && state.audioId !== native.audioId) cancelScan();
+                if (scan) analyze(state);
+            }
+            if (state.delayFailed) cancelScan("This track couldn't be adjusted.");
             updateTimeline();
             if (state.audio) native.audio = state.audio.filter(function (track) { return track.id !== "-1"; });
             if (state.subtitles) native.subtitles = state.subtitles.filter(function (track) { return track.id !== "-1"; });
@@ -274,11 +393,16 @@
                 "SUBTITLE_TRACK_SWITCH"].forEach(function (event) { hls.on(window.Hls.Events[event], updateTracks); });
         },
         retrying: function (attempt, max) {
+            cancelScan();
+            if (native) native.timedTrack = null;
             hls = null;
             var status = document.querySelector("#player-status strong");
             if (status) status.textContent = "Reconnecting… " + attempt + " of " + max;
         },
         close: function () {
+            cancelScan();
+            saveProgress();
+            restart.hidden = true;
             native = null;
             hls = null;
             onDemand = scrubbing = false;

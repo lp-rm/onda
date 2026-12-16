@@ -27,9 +27,9 @@ The screenshots use fictional channels and schedules. Onda doesn’t include a T
 
 | Platform | Onda version | Download or build | System requirements |
 | --- | --- | --- | --- |
-| Android phones and tablets | **1.5.17** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Android TV and Google TV | **1.5.17** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Windows PC | **1.5.18** | [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-x64.zip) · [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-arm64.zip) | 64-bit Windows 10 or 11 |
+| Android phones and tablets | **1.5.18** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Android TV and Google TV | **1.5.18** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
+| Windows PC | **1.5.19** | [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-x64.zip) · [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-arm64.zip) | 64-bit Windows 10 or 11 |
 | LG webOS TV | 1.1.0 | [Build the LG packages](#build-from-source) | webOS TV 5.x or later, generally 2020 models onward |
 | Samsung Tizen TV | 1.1.0 | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
 
@@ -43,7 +43,7 @@ GitHub releases provide the Android APK and portable Windows ZIPs. For in-app up
 
 ### Windows
 
-1. Download the [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-x64.zip) for Intel or AMD PCs, or the [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.18/Onda-Live-Windows-arm64.zip) for Windows on Arm. Check **Settings → System → About → System type** if you’re unsure.
+1. Download the [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-x64.zip) for Intel or AMD PCs, or the [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-arm64.zip) for Windows on Arm. Check **Settings → System → About → System type** if you’re unsure.
 2. Right-click the ZIP, choose **Extract All**, and open **Onda Live.exe** in the extracted folder. Keep the extracted files together, including `resources/vlc`. This portable, unsigned build includes libVLC 3.0.24. You don’t need to install VLC separately.
 3. Choose **Add playlist** and connect with **Xtream Codes** or add an **M3U** URL or file. Choose **Remember on this PC** to keep the playlist between sessions. Windows encrypts the saved library for your account.
 
@@ -128,11 +128,13 @@ On a phone or tablet, tap the channel to enter a position. On Windows, click **M
 
 On Windows, Android phones and tablets, choose **Live TV only** when adding a large M3U link to keep recognized live channels. **Refresh** downloads the playlist from the original link and applies the same filter.
 
-On Windows, open **Movies & Shows** to browse categories, search titles or select a season and episode. This requires an Xtream Codes account or a compatible `get.php` playlist link with access to the provider’s catalog.
+Open **Movies & Shows** on Windows or Android TV, or **On demand** on Android phones and tablets. Browsing movies and series requires an Xtream Codes account or a compatible `get.php` playlist link with catalog access.
 
-On Android, open **On demand** on a phone or tablet, or **Movies & Shows** on TV. **Recently watched** keeps the last 12 movies and 12 series in separate lists for each playlist on that device. Select a movie to play it from the beginning or a series to choose an episode.
+Choose **Continue watching** to resume a movie or episode, or **Recently watched** to revisit past titles. Use **Start over** in the player to return to the beginning. Onda marks a title as watched at 95% and offers **Play next** when the next episode is available. Progress stays on this device for each playlist. On Windows, select **Remember on this PC** to keep it between sessions.
 
-Use **−5s** or **+5s** to skip five seconds in a movie or episode. On TV, press **Up** from the playback controls to focus the timeline, then **Left** or **Right** to move five seconds at a time. On a touchscreen, drag near the playhead for finer control or tap farther along the bar to jump.
+To adjust embedded subtitles, select a subtitle track in **Audio & subtitles** or **Audio & CC**, then open **Subtitle timing**. Choose **Earlier** or **Later** in 0.1-second steps, or try **Auto-sync** during dialogue. Keep the menu open for about 30 seconds. If the match is unclear, Onda leaves the timing unchanged. Use **Undo** to revert an automatic adjustment or **Reset** to clear the offset.
+
+On Android, use **−5s** or **+5s** to skip five seconds in a movie or episode. On TV, press **Up** from the playback controls to focus the timeline, then **Left** or **Right** to move five seconds at a time. On a touchscreen, drag near the playhead for finer control or tap farther along the bar to jump.
 
 On Android and Windows, the player retries temporary connection failures while a channel is starting. If the attempts run out, retry manually or switch channels.
 

@@ -5,6 +5,7 @@
 #include <vlc/vlc.h>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <mutex>
@@ -15,6 +16,9 @@ namespace {
 std::mutex output;
 std::atomic<bool> running{true};
 std::atomic<unsigned> frames{0};
+std::atomic<int> survey{0};
+std::mutex readingsLock;
+std::string readings;
 
 // Each packet starts with eight little-endian uint32s. Zero width means JSON.
 struct Header {
@@ -136,26 +140,58 @@ void monitor(libvlc_media_player_t* player) {
             if (previousTracks != available) json += available;
             previousTracks = available;
         }
+        if (survey) {
+            std::lock_guard<std::mutex> guard(readingsLock);
+            if (!readings.empty()) {
+                json += ",\"survey\":" + std::to_string(survey.load()) + ",\"readings\":[" + readings + "]";
+                readings.clear();
+            }
+        }
         report(json + "}");
         Sleep(250);
     }
 }
 }
 
+// The filter never copies audio or subtitle content to the UI. Batch readings
+// so the audio thread never waits for the video pipe.
+extern "C" __declspec(dllexport) void observeTiming(int64_t start, int64_t end,
+        const void* data, unsigned bytes, bool floating) {
+    const int active = survey.load();
+    if (!active || start <= 0) return;
+    int level = -1;
+    if (data) {
+        unsigned count = bytes / (floating ? 4 : 2);
+        if (!count) return;
+        double sum = 0;
+        for (unsigned i = 0; i < count; ++i) {
+            double v = floating ? static_cast<const float*>(data)[i] : static_cast<const int16_t*>(data)[i] / 32768.;
+            sum += v * v;
+        }
+        level = static_cast<int>(std::min(1., std::sqrt(sum / count)) * 32768);
+    }
+    std::lock_guard<std::mutex> guard(readingsLock);
+    if (active != survey || readings.size() > 16384) return;
+    if (!readings.empty()) readings += ',';
+    readings += "[" + std::to_string(start / 1000) + "," + std::to_string(end / 1000) +
+                "," + std::to_string(level) + "]";
+}
+
 int main() {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     std::string url, agent, referer;
-    int volume, background;
+    int volume, background, onDemand;
     if (!std::getline(std::cin, url) || !std::getline(std::cin, agent) ||
-        !std::getline(std::cin, referer) || !(std::cin >> volume >> background)) return 1;
+        !std::getline(std::cin, referer) || !(std::cin >> volume >> background >> onDemand)) return 1;
     const char* args[] = {
         "--ignore-config", "--quiet", "--no-video-title-show", "--no-snapshot-preview",
         "--no-sub-autodetect-file", "--no-media-library", "--avcodec-hw=none",
         "--network-caching=1200", "--deinterlace=-1", "--deinterlace-mode=yadif",
         "--freetype-color=16777215", "--freetype-outline-thickness=4",
-        background ? "--freetype-background-opacity=165" : "--freetype-background-opacity=0"
+        background ? "--freetype-background-opacity=165" : "--freetype-background-opacity=0",
+        "--audio-visual=ondatiming", "--sub-filter=ondacues"
     };
-    auto vlc = libvlc_new(sizeof(args) / sizeof(*args), args);
+    auto vlc = libvlc_new(static_cast<int>(std::size(args)) - (onDemand ? 0 : 2), args);
     if (!vlc) return 2;
     libvlc_set_user_agent(vlc, "Onda Live", agent.c_str());
     auto media = libvlc_media_new_location(vlc, url.c_str());
@@ -181,6 +217,16 @@ int main() {
         }
         if (command == "audio") libvlc_audio_set_track(player, static_cast<int>(value));
         if (command == "subtitle") libvlc_video_set_spu(player, static_cast<int>(value));
+        if (command == "delay" && onDemand) {
+            const bool ok = libvlc_video_set_spu_delay(player, value * 1000) == 0;
+            report(ok ? "{\"delayMs\":" + std::to_string(libvlc_video_get_spu_delay(player) / 1000) + "}"
+                      : "{\"delayFailed\":true}");
+        }
+        if (command == "survey" && onDemand) {
+            std::lock_guard<std::mutex> guard(readingsLock);
+            readings.clear();
+            survey = static_cast<int>(value);
+        }
     }
     running = false;
     poll.join();

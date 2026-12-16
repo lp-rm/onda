@@ -44,7 +44,7 @@ function createVlc() {
         child.stdout.on('error', () => stop(id));
         // Never put addresses, login details or provider headers on a process command line.
         child.stdin.write([address.href, headers['User-Agent'], headers.Referer || '',
-            volume(settings.volume) + ' ' + Number(settings.background !== false), ''].join('\n'));
+            volume(settings.volume) + ' ' + Number(settings.background !== false) + ' ' + Number(!!channel.onDemand), ''].join('\n'));
         return id;
     }
 
@@ -55,6 +55,8 @@ function createVlc() {
         if (action === 'volume') number = volume(value);
         else if (action === 'seek' && Number.isFinite(value) && value >= 0) number = Math.round(value * 1000);
         else if (action === 'pause') number = value ? 1 : 0;
+        else if (action === 'delay' && Number.isInteger(value) && Math.abs(value) <= 30000) number = value;
+        else if (action === 'survey' && Number.isInteger(value) && value >= 0 && value <= 2147483647) number = value;
         else if ((action === 'audio' || action === 'subtitle') && /^(-1|\d{1,9})$/.test(value)) number = Number(value);
         if (Number.isSafeInteger(number)) current.child.stdin.write(action + ' ' + number + '\n');
     }

@@ -117,8 +117,7 @@ function storeFile() {
     return path.join(app.getPath('userData'), 'library.encrypted');
 }
 
-function readLibrary() {
-    const file = storeFile();
+function readLibrary(file = storeFile()) {
     try {
         const stat = fs.statSync(file);
         if (stat.size > STORE_LIMIT + 1024) throw new Error('Saved library too large');
@@ -129,9 +128,8 @@ function readLibrary() {
     }
 }
 
-function writeLibrary(value) {
+function writeLibrary(value, file = storeFile()) {
     if (typeof value !== 'string' || Buffer.byteLength(value) > STORE_LIMIT) throw new Error('Library too large');
-    const file = storeFile();
     const staging = file + '.' + randomUUID() + '.tmp';
     fs.mkdirSync(path.dirname(file), { recursive: true });
     try {
@@ -270,8 +268,11 @@ if (!app.requestSingleInstanceLock()) {
         ipcMain.on('onda:vlc-control', (event, id, action, value) => {
             if (authorized(event)) vlc.control(id, action, value);
         });
-        handleStore('onda:read-library', readLibrary, 'Could not open the encrypted library.');
-        handleStore('onda:write-library', writeLibrary, 'Could not save the encrypted library.');
+        handleStore('onda:read-library', () => readLibrary(), 'Could not open the encrypted library.');
+        handleStore('onda:write-library', value => writeLibrary(value), 'Could not save the encrypted library.');
+        const history = () => path.join(path.dirname(storeFile()), 'watch.encrypted');
+        handleStore('onda:read-watch', () => readLibrary(history()), 'Could not open watch history.');
+        handleStore('onda:write-watch', value => writeLibrary(value, history()), 'Could not save watch history.');
         createWindow();
     });
     app.on('window-all-closed', () => app.quit());

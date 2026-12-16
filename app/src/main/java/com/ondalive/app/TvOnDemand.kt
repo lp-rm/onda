@@ -199,7 +199,7 @@ internal fun TvOnDemand(
                                 items.firstOrNull { it.id == showId }?.let { show ->
                                     TvShowEpisodes(
                                         catalog, show, onDismiss = { showId = null },
-                                        onChoose = { onPlay(catalog.episode(show, it), WatchedTitle(playlist.id, kind, show)) },
+                                        onChoose = { onPlay(catalog.episode(show, it), WatchedTitle(playlist.id, kind, show, it)) },
                                     )
                                 }
                             }
@@ -249,17 +249,21 @@ internal fun TvShowEpisodes(
         }
         else -> {
             val seasons = result.getOrThrow().filter { it.episodes.isNotEmpty() }
+            val records = LocalWatchHistory.current.episodes(catalog.playlistId, show.id)
+            val latest = records.values.firstOrNull()?.item?.episode
             val season = seasons.firstOrNull { it.number == seasonNumber }
             when {
                 seasons.isEmpty() -> TvDialog(show.name, onDismiss) {
                     Text("No episodes are available.", color = Muted, fontSize = 17.sp)
                 }
-                season == null -> TvPicker(show.name, seasons.map { seasonLabel(it.number) }, onDismiss = onDismiss) {
+                season == null -> TvPicker(show.name, seasons.map { seasonLabel(it.number) },
+                    selectedIndex = seasons.indexOfFirst { it.number == latest?.season }, onDismiss = onDismiss) {
                     seasonNumber = seasons[it].number
                 }
-                else -> TvPicker(seasonLabel(season.number), season.episodes.map(OnDemandEpisode::name),
+                else -> TvPicker(seasonLabel(season.number), season.episodes.map { it.label(records) },
+                    selectedIndex = season.episodes.indexOfFirst { it.id == latest?.id },
                     onDismiss = { seasonNumber = null }) { index ->
-                    onChoose(season.episodes[index])
+                    onChoose(seasons.selected(season.episodes[index]))
                 }
             }
         }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -75,20 +76,22 @@ class MainActivity : FragmentActivity() {
             navigationBarStyle = barStyle,
         )
         setContent {
-            OndaTheme {
-                if (television) {
-                    AndroidTvApp(libraryModel)
-                } else {
-                    val lightBars = libraryModel.tuned == null && !IsNightMode
-                    SideEffect {
-                        WindowCompat.getInsetsController(window, window.decorView).apply {
-                            isAppearanceLightStatusBars = lightBars
-                            isAppearanceLightNavigationBars = lightBars
+            CompositionLocalProvider(LocalWatchHistory provides libraryModel.history) {
+                OndaTheme {
+                    if (television) {
+                        AndroidTvApp(libraryModel)
+                    } else {
+                        val lightBars = libraryModel.tuned == null && !IsNightMode
+                        SideEffect {
+                            WindowCompat.getInsetsController(window, window.decorView).apply {
+                                isAppearanceLightStatusBars = lightBars
+                                isAppearanceLightNavigationBars = lightBars
+                            }
                         }
+                        OndaApp(libraryModel, phonePictureInPicture)
                     }
-                    OndaApp(libraryModel, phonePictureInPicture)
+                    AppUpdates(libraryModel)
                 }
-                AppUpdates(libraryModel)
             }
         }
     }
@@ -328,6 +331,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     internal val television = application.getSystemService(UiModeManager::class.java).currentModeType ==
         Configuration.UI_MODE_TYPE_TELEVISION || application.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     private val library = Library(application)
+    internal val history = WatchHistory(application)
     private val saves = CoroutineChannel<LibrarySnapshot>(CoroutineChannel.CONFLATED)
     private val guideJobs = mutableMapOf<String, Job>()
     val notices = CoroutineChannel<String>(CoroutineChannel.BUFFERED)
@@ -355,6 +359,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             try {
                 snapshot = library.load()
+                history.load(snapshot.playlists.map { it.id }.toSet())
                 snapshot.playlists.forEach { updateGuide(it) }
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
@@ -434,6 +439,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         if (loading || working) return
         guideJobs.remove(playlist.id)?.cancel()
         guides = guides - playlist.id
+        history.remove(playlist.id)
         replacePlaylists(snapshot.playlists.filterNot { it.id == playlist.id })
         notices.trySend("${playlist.name} was removed")
     }
@@ -470,7 +476,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     internal fun playTitle(channel: Channel, item: WatchedTitle) {
-        pendingTitle = item
+        history.current = item
+        pendingTitle = item.copy(episode = null)
         tuningList = emptyList()
         tuned = channel
     }
@@ -483,6 +490,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun closePlayer() {
         pendingTitle = null
+        history.current = null
         tuned = null
         tuningList = emptyList()
     }

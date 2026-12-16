@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -58,9 +59,15 @@ internal data class PlaybackTrack(
 )
 
 @OptIn(UnstableApi::class)
-internal class Playback(context: Context, enableCast: Boolean = false) : Player.Listener {
+internal class Playback(context: Context, enableCast: Boolean = false, private val history: WatchHistory? = null) : Player.Listener {
     private val appContext = context.applicationContext
-    val player: ExoPlayer = ExoPlayer.Builder(appContext).build().apply {
+    val sync = SubtitleSync()
+    private val item = history?.current
+    private var started = false
+    private var savedAt = 0L
+    val player: ExoPlayer = ExoPlayer.Builder(appContext).apply {
+        if (history != null) setRenderersFactory(TimedRenderers(appContext, sync))
+    }.build().apply {
         setAudioAttributes(AudioAttributes.DEFAULT, true)
         setHandleAudioBecomingNoisy(true)
         addListener(this@Playback)
@@ -84,6 +91,11 @@ internal class Playback(context: Context, enableCast: Boolean = false) : Player.
     val castDeviceName get() = cast?.deviceName
 
     fun tune(channel: Channel, xtreamChannel: Boolean = false) {
+        saveProgress()
+        started = false
+        sync.select(null)
+        sync.offsets.clear()
+        history?.find(channel.id)?.let { sync.offsets.putAll(it.delays) }
         this.channel = channel
         this.xtreamChannel = xtreamChannel
         mimeType = channel.mimeType
@@ -112,6 +124,8 @@ internal class Playback(context: Context, enableCast: Boolean = false) : Player.
     private fun onCastOutputChanged() {
         val current = channel ?: return
         if (castDeviceName != null) {
+            sync.cancel()
+            started = false
             startupPolicy?.allowStartupRetries = false
             prepareWhenVisible = false
             player.stop()
@@ -133,7 +147,9 @@ internal class Playback(context: Context, enableCast: Boolean = false) : Player.
             .setMimeType(mimeType).build()
         val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(appContext, http))
         startupPolicy?.let(sources::setLoadErrorHandlingPolicy)
-        player.setMediaSource(sources.createMediaSource(item))
+        val source = sources.createMediaSource(item)
+        val resume = history?.find(channel.id)?.resume ?: 0L
+        if (resume > 0) player.setMediaSource(source, resume) else player.setMediaSource(source)
         prepareWhileVisible()
         player.playWhenReady = foreground && wantsPlayback
     }
@@ -180,8 +196,10 @@ internal class Playback(context: Context, enableCast: Boolean = false) : Player.
     }
 
     fun seek(position: Long) {
+        sync.cancel()
         player.seekTo(position)
         update()
+        if (position == 0L) saveProgress(restarted = true)
     }
 
     fun goLive() {
@@ -208,6 +226,7 @@ internal class Playback(context: Context, enableCast: Boolean = false) : Player.
         } else {
             0
         }
+        val wasPlaying = status.playing
         status = status.copy(
             loading = if (prepareWhenVisible) wantsPlayback else {
                 player.playbackState == Player.STATE_BUFFERING ||
@@ -222,6 +241,42 @@ internal class Playback(context: Context, enableCast: Boolean = false) : Player.
             livePosition = livePosition,
             tracks = player.currentTracks,
         )
+        if (history != null) {
+            sync.durationUs = duration * 1000
+            if (status.playing) {
+                started = true
+                sync.update(status.position)
+            }
+            if (wasPlaying && !status.playing || status.ended || kotlin.math.abs(status.position - savedAt) >= 15_000)
+                saveProgress()
+        }
+    }
+
+    private fun saveProgress(restarted: Boolean = false) {
+        val id = channel?.id ?: return
+        if (!started || item == null || history == null || status.duration <= 0 || status.live) return
+        val position = if (status.ended) status.duration else player.currentPosition.coerceIn(0, status.duration)
+        if (position < 1_000 && !restarted) return
+        history.save(WatchRecord(id, item, position, status.duration, sync.offsets.toMap()))
+        savedAt = position
+    }
+
+    override fun onCues(cueGroup: CueGroup) {
+        sync.sample?.cue(cueGroup.presentationTimeUs / 1000 + sync.delay, cueGroup.cues.isNotEmpty())
+    }
+
+    override fun onTracksChanged(tracks: Tracks) {
+        if (history == null) return
+        val text = tracks.options(C.TRACK_TYPE_TEXT)
+        val selected = text.indexOfFirst { it.selected }
+        sync.select(text.getOrNull(selected)?.let {
+            val format = it.group.getTrackFormat(it.index)
+            libraryId("$selected/${format.id}/${format.language}/${format.label}")
+        })
+    }
+
+    override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+        if (sync.matching) sync.cancel()
     }
 
     override fun onEvents(player: Player, events: Player.Events) = update()
@@ -261,6 +316,7 @@ internal class Playback(context: Context, enableCast: Boolean = false) : Player.
     }
 
     fun selectTrack(type: Int, track: PlaybackTrack?) {
+        sync.cancel()
         val selection = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(type)
             .setTrackTypeDisabled(type, type == C.TRACK_TYPE_TEXT && track == null)
@@ -269,6 +325,8 @@ internal class Playback(context: Context, enableCast: Boolean = false) : Player.
     }
 
     fun release() {
+        saveProgress()
+        sync.cancel()
         cast?.release()
         player.removeListener(this)
         player.release()

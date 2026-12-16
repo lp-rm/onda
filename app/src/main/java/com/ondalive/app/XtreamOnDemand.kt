@@ -41,7 +41,12 @@ data class OnDemandTitle(
     val extension: String?,
 )
 
-data class WatchedTitle(val playlistId: String, val kind: OnDemandKind, val title: OnDemandTitle)
+data class WatchedTitle(
+    val playlistId: String,
+    val kind: OnDemandKind,
+    val title: OnDemandTitle,
+    val episode: OnDemandEpisode? = null,
+)
 
 internal fun List<WatchedTitle>.withWatched(item: WatchedTitle): List<WatchedTitle> = buildList {
     add(item)
@@ -55,17 +60,19 @@ internal fun List<WatchedTitle>.withWatched(item: WatchedTitle): List<WatchedTit
     }
 }
 
-internal data class OnDemandEpisode(
+data class OnDemandEpisode(
     val id: String,
     val name: String,
     val extension: String?,
     val number: Int? = null,
+    val season: Int = 1,
+    val hasNext: Boolean = false,
 )
 
 internal data class OnDemandSeason(val number: Int, val episodes: List<OnDemandEpisode>)
 
 internal class XtreamOnDemand private constructor(
-    private val playlistId: String,
+    val playlistId: String,
     private val server: String,
     private val username: String,
     private val password: String,
@@ -190,7 +197,7 @@ internal class XtreamOnDemand private constructor(
                     val number = item.text("episode_num")?.toIntOrNull()?.takeIf { it > 0 }
                     val name = item.text("title") ?: item.text("name") ?: number?.let { "Episode $it" } ?: "Episode"
                     grouped.getOrPut(season) { mutableListOf() }
-                        .add(OnDemandEpisode(id, name, item.text("container_extension"), number))
+                        .add(OnDemandEpisode(id, name, item.text("container_extension"), number, season))
                 }
             }
 

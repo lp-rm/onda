@@ -58,8 +58,8 @@ internal fun PhoneOnDemand(
     var chooseSource by remember { mutableStateOf(false) }
     var chooseCategory by remember { mutableStateOf(false) }
     val query = input.trim()
-    val play: (Channel, OnDemandTitle) -> Unit = { channel, title ->
-        onPlay(channel, WatchedTitle(playlist.id, kind, title))
+    val play: (Channel, OnDemandTitle, OnDemandEpisode?) -> Unit = { channel, title, episode ->
+        onPlay(channel, WatchedTitle(playlist.id, kind, title, episode))
     }
     val focus = LocalFocusManager.current
     BackHandler(query.isNotEmpty()) { input = ""; focus.clearFocus() }
@@ -155,7 +155,7 @@ private fun CatalogTitles(
     kind: OnDemandKind,
     category: String?,
     query: String,
-    onPlay: (Channel, OnDemandTitle) -> Unit,
+    onPlay: (Channel, OnDemandTitle, OnDemandEpisode?) -> Unit,
 ) {
     val focus = LocalFocusManager.current
     val searching = query.isNotEmpty()
@@ -185,7 +185,7 @@ private fun CatalogTitles(
                 Column(
                     Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
                         focus.clearFocus()
-                        if (kind == OnDemandKind.Movies) onPlay(catalog.movie(title), title) else showId = title.id
+                        if (kind == OnDemandKind.Movies) onPlay(catalog.movie(title), title, null) else showId = title.id
                     },
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -198,7 +198,7 @@ private fun CatalogTitles(
         }
         if (showId != null) {
             titles.firstOrNull { it.id == showId }?.let { show ->
-                PhoneShowEpisodes(catalog, show, { showId = null }) { onPlay(catalog.episode(show, it), show) }
+                PhoneShowEpisodes(catalog, show, { showId = null }) { onPlay(catalog.episode(show, it), show, it) }
             }
         }
     }
@@ -213,18 +213,19 @@ internal fun PhoneShowEpisodes(
 ) {
     CatalogSheet(show.name, onDismiss) {
         CatalogLoad(catalog, show.id, label = "episodes", load = { catalog.seasons(show.id) }) { seasons ->
-            PhoneEpisodes(seasons, onChoose)
+            PhoneEpisodes(seasons, LocalWatchHistory.current.episodes(catalog.playlistId, show.id), onChoose)
         }
     }
 }
 
 @Composable
-private fun PhoneEpisodes(seasons: List<OnDemandSeason>, onChoose: (OnDemandEpisode) -> Unit) {
+private fun PhoneEpisodes(seasons: List<OnDemandSeason>, records: Map<String, WatchRecord>, onChoose: (OnDemandEpisode) -> Unit) {
     if (seasons.isEmpty()) {
         Text("No episodes available.", Modifier.padding(20.dp), color = Muted)
         return
     }
-    var seasonNumber by rememberSaveable { mutableIntStateOf(seasons.first().number) }
+    val latest = records.values.firstOrNull()?.item?.episode
+    var seasonNumber by rememberSaveable { mutableIntStateOf(latest?.season ?: seasons.first().number) }
     val season = seasons.firstOrNull { it.number == seasonNumber } ?: seasons.first()
     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(seasons) { _, choice ->
@@ -233,7 +234,7 @@ private fun PhoneEpisodes(seasons: List<OnDemandSeason>, onChoose: (OnDemandEpis
         }
     }
     key(season.number) {
-        CatalogChoices(season.episodes.map { it.name }) { onChoose(season.episodes[it]) }
+        CatalogChoices(season.episodes.map { it.label(records) }) { onChoose(seasons.selected(season.episodes[it])) }
     }
 }
 

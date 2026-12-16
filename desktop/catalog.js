@@ -225,12 +225,15 @@
             header.append(providers);
         }
         toolbar.append(kinds, categories, search);
-        browse.append(toolbar, results);
+        const history = element('section', 'vod-history');
+        const watch = window.OndaWatch;
+        browse.append(toolbar, history, results);
         detail.hidden = true;
         root.append(browse, detail);
 
         function selectKind(next) {
             movies = next;
+            showHistory();
             movieButton.setAttribute('aria-pressed', String(movies));
             showButton.setAttribute('aria-pressed', String(!movies));
             search.placeholder = movies ? 'Search all movies' : 'Search all shows';
@@ -259,9 +262,63 @@
             }
         }
 
-        function play(node, item, show) {
+        function play(node, item, show, next) {
             playing = { node, scroll: host.scrollTop };
-            actions.play(stream(source, item, show));
+            const channel = stream(source, item, show);
+            channel.watch = { source: source.id, item, show, next };
+            actions.play(channel);
+        }
+
+        function progress(record) {
+            if (!record) return '';
+            if (record.done) return '✓ Watched';
+            return Math.ceil((record.duration - record.time) / 60) + ' min left';
+        }
+
+        function showHistory() {
+            const records = watch.recent(source.id, movies);
+            history.replaceChildren();
+            if (!records.length) return;
+            const pending = records.filter(r => !r.done || r.next);
+            const tabs = element('div', 'vod-kinds');
+            const list = element('div', 'vod-strip');
+            const resume = button('Continue watching', '', 'continue', () => show(true));
+            const recent = button('Recently watched', '', 'recent', () => show(false));
+            if (pending.length) tabs.append(resume);
+            tabs.append(recent);
+            history.append(tabs, list);
+            function show(continuing) {
+                resume.setAttribute('aria-pressed', String(continuing));
+                recent.setAttribute('aria-pressed', String(!continuing));
+                list.replaceChildren();
+                for (const r of (continuing ? pending : records).slice(0, 20)) {
+                    const item = continuing && r.done ? r.next : r.item;
+                    const card = button('', 'vod-watch', 'watch-' + r.id, async () => {
+                        if (!r.show) return play(card, item);
+                        if (!continuing) return openShow(card, r.show);
+                        if (!r.done) return play(card, item, r.show, r.next);
+                        // Refresh the episode list before moving into a new episode.
+                        const ticket = ++requestId;
+                        try {
+                            const groups = await catalog.seasons(r.show.id);
+                            if (ticket !== requestId) return;
+                            const episode = groups.find(g => g.season === item.season)?.episodes.find(e => e.id === item.id);
+                            if (episode) return play(card, item, r.show, watch.nextEpisode(groups, item.season, episode));
+                        } catch { /* Offer the episode picker and its retry action. */ }
+                        if (ticket === requestId) openShow(card, r.show);
+                    });
+                    const episode = r.show ? 'S' + item.season + ' E' + (item.number || '–') + ' · ' : '';
+                    const text = continuing && r.done ? 'Play next' : progress(r);
+                    card.append(element('strong', 'vod-name', (r.show || item).name), element('span', '', episode + text));
+                    if (!r.done) {
+                        const bar = element('progress', '');
+                        bar.value = r.time / r.duration;
+                        card.append(bar);
+                    }
+                    list.append(card);
+                }
+            }
+            show(!!pending.length);
         }
 
         function grid(rows, query) {
@@ -325,12 +382,17 @@
                     function display(item) {
                         list.replaceChildren();
                         for (const episode of item.episodes) {
-                            const row = button('', 'vod-episode', 'episode-' + episode.id, () => play(row, episode, show));
-                            row.append(element('span', '', episode.number || '▶'), element('strong', '', episode.name));
+                            const row = button('', 'vod-episode', 'episode-' + episode.id, () =>
+                                play(row, { ...episode, season: item.season }, show, watch.nextEpisode(items, item.season, episode)));
+                            row.dataset.watch = source.id + '-series-' + episode.id;
+                            row.append(element('span', '', episode.number || '▶'), element('strong', '', episode.name),
+                                element('small', '', progress(watch.find(row.dataset.watch))));
                             list.append(row);
                         }
                     }
-                    display(items[0]);
+                    const last = watch.recent(source.id, false).find(r => r.show.id === show.id);
+                    season.selectedIndex = Math.max(0, items.findIndex(g => g.season === last?.item.season));
+                    display(items[season.selectedIndex]);
                 } catch {
                     if (ticket === requestId) problem(list, 'Couldn’t load episodes.', loadEpisodes);
                 }
@@ -369,7 +431,15 @@
                 requestId++;
             },
             resume() {
-                if (playing) restore(playing);
+                if (playing) {
+                    showHistory();
+                    for (const row of detail.querySelectorAll('[data-watch]'))
+                        row.lastChild.textContent = progress(watch.find(row.dataset.watch));
+                    if (!playing.node.isConnected)
+                        playing.node = [...history.querySelectorAll('button')].find(b =>
+                            b.dataset.focus === playing.node.dataset.focus) || history.querySelector('button') || search;
+                    restore(playing);
+                }
                 playing = null;
             },
         };
@@ -389,7 +459,8 @@
             host.append(view.root);
             if (view.resume) queueMicrotask(view.resume);
         },
-        reset() {
+        reset(playlists, remembered) {
+            window.OndaWatch.reset(playlists, remembered);
             view?.dispose?.();
             view = null;
             previousSources = [];

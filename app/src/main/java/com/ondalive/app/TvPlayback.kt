@@ -64,7 +64,7 @@ import kotlinx.coroutines.delay
 import java.util.Date
 import java.util.Locale
 
-private enum class TvPlayerPanel { Channels, Tracks, Schedule }
+private enum class TvPlayerPanel { Channels, Tracks, Timing, Schedule }
 internal const val SubtitleBackgroundPreference = "subtitle-background"
 
 @OptIn(UnstableApi::class)
@@ -103,7 +103,8 @@ internal fun TvPlayback(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    val playback = remember(context) { Playback(context) }
+    val history = if (onDemand) LocalWatchHistory.current else null
+    val playback = remember(context, history) { Playback(context, history = history) }
     val preferences = remember(context) { context.getSharedPreferences("onda-tv-playback", Context.MODE_PRIVATE) }
     var showSubtitleBackground by remember(preferences) {
         mutableStateOf(preferences.getBoolean(SubtitleBackgroundPreference, true))
@@ -241,7 +242,7 @@ internal fun TvPlayback(
             Box(Modifier.fillMaxSize().focusRequester(videoFocus).focusable()
                 .semantics { contentDescription = "Playing ${channel.name}. Press Select for controls." })
         }
-        if (controls) {
+        if (controls && panel != TvPlayerPanel.Timing) {
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(
                     Brush.verticalGradient(
@@ -368,6 +369,10 @@ internal fun TvPlayback(
                             TvAction("Schedule", Glyph.Clock, player = true) { panel = TvPlayerPanel.Schedule }
                         }
                         if (canSeek) {
+                            if (onDemand) TvAction("Start over", Glyph.Refresh, player = true) {
+                                playback.seek(0)
+                                interact()
+                            }
                             TvAction("−${skipMs / 1000}s", player = true) { skip(-skipMs) }
                             TvAction("+${skipMs / 1000}s", player = true) { skip(skipMs) }
                             if (!onDemand && status.live && !status.atLiveEdge) TvAction("Go live", Glyph.Radio, player = true) {
@@ -394,22 +399,26 @@ internal fun TvPlayback(
             val choices = audio.map { Triple(C.TRACK_TYPE_AUDIO, it, "Audio · ${it.name}") } +
                 (if (subtitles.isEmpty()) emptyList() else listOf(Triple(C.TRACK_TYPE_TEXT, null, "Subtitles off"))) +
                 subtitles.map { Triple(C.TRACK_TYPE_TEXT, it, "Subtitles · ${it.name}") }
-            val labels = choices.map { it.third } + if (subtitles.isEmpty()) {
-                emptyList()
-            } else {
-                listOf(if (showSubtitleBackground) "Subtitle background on" else "Subtitle background off")
+            val timing = onDemand && subtitles.any { it.selected }
+            val labels = buildList {
+                if (timing) add("Subtitle timing")
+                addAll(choices.map { it.third })
+                if (subtitles.isNotEmpty()) add(if (showSubtitleBackground) "Subtitle background on" else "Subtitle background off")
             }
             TvPicker("Audio & subtitles", labels, player = true, onDismiss = { panel = null }) { choice ->
-                if (choice == choices.size) {
+                val index = if (timing) choice - 1 else choice
+                if (index < 0) panel = TvPlayerPanel.Timing
+                else if (index == choices.size) {
                     showSubtitleBackground = !showSubtitleBackground
                     preferences.edit().putBoolean(SubtitleBackgroundPreference, showSubtitleBackground).apply()
                 } else {
-                    val selected = choices[choice]
+                    val selected = choices[index]
                     playback.selectTrack(selected.first, selected.second)
                     panel = null
                 }
             }
         }
+        TvPlayerPanel.Timing -> SubtitleTimingDialog(playback) { panel = null }
         TvPlayerPanel.Schedule -> TvSchedule(channel.name, schedule, now) { panel = null }
         null -> Unit
     }

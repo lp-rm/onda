@@ -19,14 +19,17 @@ export function buildNative(output, arch) {
     const compiler = join(vc, 'bin', 'Host' + process.arch, arch, 'cl.exe');
     if (!existsSync(compiler)) throw new Error('Install Visual Studio C++ build tools for ' + arch);
     const vlc = join(output, 'vlc-download', 'sdk', arch);
-    const exe = join(output, 'vlc', arch, 'onda-player.exe');
-    execFileSync(compiler, [
+    const runtime = join(output, 'vlc', arch);
+    const compile = (name, exe, flags) => execFileSync(compiler, [
         '/nologo', '/std:c++17', '/EHsc', '/O2', '/MT', '/W4', '/utf-8',
         '/I' + join(vc, 'include'), '/I' + join(vlc, 'include'),
         ...['ucrt', 'shared', 'um'].map(dir => '/I' + join(kit, 'Include', sdk, dir)),
-        '/Fo' + join(output, 'player-' + arch + '.obj'), '/Fe' + exe,
-        join(import.meta.dirname, 'native', 'player.cpp'), join(vlc, 'libvlc.lib'),
-        '/link', '/LIBPATH:' + join(vc, 'lib', arch),
+        '/Fo' + join(output, name + '-' + arch + '.obj'), '/Fe' + exe, ...flags,
+        join(import.meta.dirname, 'native', name + '.cpp'),
+        '/link', '/IMPLIB:' + join(output, name + '-' + arch + '.lib'), '/LIBPATH:' + join(vc, 'lib', arch),
         ...['ucrt', 'um'].map(dir => '/LIBPATH:' + join(kit, 'Lib', sdk, dir, arch)),
     ], { windowsHide: true, stdio: 'inherit' });
+    compile('timing', join(runtime, 'plugins', 'libondatiming_plugin.dll'),
+        ['/LD', '/external:I' + join(vlc, 'include', 'vlc', 'plugins'), '/external:W0', join(vlc, 'libvlccore.lib')]);
+    compile('player', join(runtime, 'onda-player.exe'), [join(vlc, 'libvlc.lib')]);
 }
