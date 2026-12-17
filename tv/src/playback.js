@@ -7,6 +7,8 @@
         var onState = options.onState || function () {};
         var onError = options.onError || function () {};
         var avplay = global.webapis && global.webapis.avplay;
+        var samsung = avplay && global.OndaSamsung && global.OndaSamsung.player;
+        var retries = 0, retryTimer;
         var desktop = global.ondaDesktopNetwork && global.OndaDesktopStreaming;
         var channel = null;
         var generation = 0;
@@ -52,7 +54,9 @@
         function release() {
             clearTimeoutGuard();
             prepared = false;
+            global.clearTimeout(retryTimer);
             if (nativeOpen) {
+                if (samsung) samsung.clear();
                 nativeOpen = false;
                 try { avplay.stop(); } catch (_) { /* AVPlay may still be preparing. */ }
                 try { avplay.close(); } catch (_) { /* Already closed. */ }
@@ -81,6 +85,17 @@
         function fail(token, message) {
             if (token !== generation) return;
             generation++;
+            if (samsung && wantedPlaying && !channel.onDemand && state === 'loading' && retries < 3) {
+                var attempt = generation;
+                release();
+                retryTimer = global.setTimeout(function () {
+                    if (attempt === generation && wantedPlaying) {
+                        armTimeout(attempt);
+                        startNative(channel, attempt);
+                    }
+                }, [1000, 2000, 4000][retries++]);
+                return;
+            }
             wantedPlaying = false;
             release();
             notify('error');
@@ -103,6 +118,7 @@
             try {
                 nativeOpen = true;
                 avplay.open(stream.url);
+                if (samsung) samsung.open(stream);
                 if (object) object.hidden = false;
                 avplay.setDisplayRect(0, 0, 1920, 1080);
                 try { avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX'); } catch (_) { /* Use the TV default. */ }
@@ -113,17 +129,25 @@
                     onbufferingstart: function () { markBuffering(token); },
                     onbufferingprogress: function () {},
                     onbufferingcomplete: function () { if (prepared) markPlaying(token); },
-                    oncurrentplaytime: function () { markPlaying(token); },
-                    onstreamcompleted: function () { fail(token, 'The live stream ended. Try reopening the channel.'); },
+                    oncurrentplaytime: function (ms) {
+                        if (samsung && token === generation) samsung.progress(ms);
+                        markPlaying(token);
+                    },
+                    onstreamcompleted: function () {
+                        if (token !== generation) return;
+                        if (samsung && stream.onDemand) samsung.ended();
+                        else fail(token, 'The live stream ended. Try reopening the channel.');
+                    },
                     onevent: function () {},
                     onerror: function () { fail(token, 'The TV could not play this stream. Try another channel or stream format.'); },
-                    onsubtitlechange: function () {},
+                    onsubtitlechange: function (duration, text) { if (samsung && token === generation) samsung.cue(duration, text); },
                     ondrmevent: function () {}
                 });
                 avplay.prepareAsync(function () {
                     if (token !== generation) return;
                     prepared = true;
                     if (wantedPlaying) playNative(token);
+                    if (samsung && token === generation && nativeOpen) samsung.prepared();
                 }, function () {
                     fail(token, 'The TV could not open this stream. Check the channel or try again.');
                 });
@@ -226,6 +250,7 @@
             var token = ++generation;
             release();
             channel = next;
+            retries = 0;
             var address;
             try { address = new URL(next && next.url); } catch (_) { address = null; }
             if (!address || !/^https?:$/.test(address.protocol) || !address.hostname || address.username || address.password) {

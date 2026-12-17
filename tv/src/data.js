@@ -397,8 +397,11 @@
         var byNumber = numbers && /^\d+$/.test(term) ? Number(term) : null;
         return channels.filter(function (channel) {
             if (byNumber !== null && numbers[channel.id] === byNumber) return true;
-            var label = searchKey(channel.name + ' ' + (channel.group || ''));
-            return terms.every(function (word) { return label.indexOf(word) !== -1; });
+            function matches(item) {
+                var label = searchKey(item.name + ' ' + (item.group || ''));
+                return terms.every(function (word) { return label.indexOf(word) !== -1; });
+            }
+            return matches(channel) || !!channel.sources && channel.sources.some(function (s) { return matches(s.channel); });
         });
     }
 

@@ -81,6 +81,7 @@
         return;
     }
 
+    if (window.OndaSamsung) window.OndaSamsung.livePlaylist = livePlaylist;
     const data = window.OndaData;
     async function importXtream(server, username, password) {
         const playlist = await data.importXtream(server, username, password);
@@ -94,7 +95,7 @@
 
     async function importFile(file, liveOnly) {
         if (file && liveOnly) {
-            const text = await livePlaylist(file.stream());
+            const text = window.OndaSamsung ? await window.OndaSamsung.filterFile(file) : await livePlaylist(file.stream());
             file = new File([text], file.name);
         }
         const playlist = await data.importFile(file);
@@ -225,10 +226,10 @@
         const key = channel.id + '-' + number;
         if (pending.has(key)) return pending.get(key);
         const request = readSchedule(playlist, number, key, force)
-            .catch(() => []).finally(() => pending.delete(key));
+            .catch(() => []).then(items => { pending.delete(key); return items; });
         pending.set(key, request);
         return request;
     }
 
-    window.OndaFeed = { importXtream, importM3u, importFile, refresh, supportsGuide, schedule };
+    window.OndaFeed = { importXtream, importM3u, importFile, refresh, supportsGuide, streamNumber, schedule };
 }());

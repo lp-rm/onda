@@ -24,9 +24,24 @@ for (const platform of ["webos", "webos-hd", "tizen"]) {
     if (platform === "tizen") {
         await copyFile(join(tv, "tizen", "config.xml"), join(destination, "config.xml"));
         await copyFile(join(tv, "assets", "tizen-icon.png"), join(destination, "icon.png"));
-        await copyFile(join(tv, "tizen", "network.js"), join(destination, "network.js"));
-        await writeFile(indexPath, page.replace(
-            closingHead, () => '    <script src="$WEBAPIS/webapis/webapis.js"></script>\n    <script src="network.js"></script>\n</head>',
+        // Tizen 4 ships Chromium 56. Compile shared modules only for Samsung.
+        const { transform } = await import("esbuild");
+        const desktop = join(workspace, "desktop");
+        const scripts = ["watch", "feed", "catalog", "library"];
+        for (const name of scripts) {
+            const src = await readFile(join(desktop, name + ".js"), "utf8");
+            const result = await transform(src, { target: "chrome56", charset: "utf8" });
+            await writeFile(join(destination, name + ".js"), result.code);
+        }
+        await copyFile(join(desktop, "catalog.css"), join(destination, "catalog.css"));
+        await copyFile(join(tv, "src", "quality.js"), join(destination, "quality.js"));
+        for (const file of ["network.js", "platform.js", "remote.js", "player.js", "samsung.css"]) {
+            await copyFile(join(tv, "tizen", file), join(destination, file));
+        }
+        const tizenPage = page.replace('    <script src="app.js"></script>',
+            [...scripts, "quality", "remote", "player", "app"].map(name => '    <script src="' + name + '.js"></script>').join("\n"));
+        await writeFile(indexPath, tizenPage.replace(
+            closingHead, () => '    <script src="$WEBAPIS/webapis/webapis.js"></script>\n    <script src="network.js"></script>\n    <script src="platform.js"></script>\n    <link rel="stylesheet" href="catalog.css">\n    <link rel="stylesheet" href="samsung.css">\n</head>',
         ));
     } else {
         const info = JSON.parse(await readFile(join(tv, "webos", "appinfo.json"), "utf8"));

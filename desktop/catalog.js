@@ -14,7 +14,9 @@
 
     function api(source, action, params) {
         const { username, password } = source;
-        return source.base + 'player_api.php?' + new URLSearchParams({ username, password, action, ...params });
+        const query = new URLSearchParams();
+        for (const [key, value] of Object.entries({ username, password, action, ...params })) query.set(key, value);
+        return source.base + 'player_api.php?' + query;
     }
 
     function stream(source, item, show) {
@@ -29,8 +31,12 @@
         };
     }
 
+    let marks;
+    try { marks = new RegExp('\\p{M}', 'gu'); }
+    catch { marks = /[\u0300-\u036f]/g; }
+
     function normalized(value) {
-        return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+        return value.normalize('NFD').replace(marks, '').toLowerCase();
     }
 
     function titles(text, movies) {
@@ -103,7 +109,13 @@
     function readTitles(text, movies) {
         if (text.length < 1024 * 1024) return titles(text, movies);
         return new Promise((resolve, reject) => {
-            const worker = new Worker(script);
+            let worker;
+            try { worker = new Worker(script); }
+            catch (error) {
+                if (!window.OndaSamsung) throw error;
+                resolve(titles(text, movies));
+                return;
+            }
             worker.onmessage = ({ data }) => {
                 worker.terminate();
                 if (data) resolve(data);
@@ -112,7 +124,8 @@
             worker.onerror = event => {
                 event.preventDefault();
                 worker.terminate();
-                reject(new Error('Could not read the catalog.'));
+                if (window.OndaSamsung) resolve(Promise.resolve().then(() => titles(text, movies)));
+                else reject(new Error('Could not read the catalog.'));
             };
             worker.postMessage({ text, movies });
         });
@@ -167,6 +180,7 @@
 
     function picker(label, change) {
         const node = element('select', 'vod-select');
+        node.dataset.focus = 'vod-' + label;
         node.setAttribute('aria-label', label);
         node.onchange = () => change(node.value);
         return node;

@@ -256,6 +256,9 @@ button:focus, input:focus, article[data-focus]:focus {
     height: 92%;
     object-fit: contain;
 }
+.quality-summary { flex: 0 0 auto; color: var(--action); font-size: .73rem; font-weight: 680; padding: 0 .45rem; }
+.quality-option { display: block; width: 100%; margin: .4rem 0; text-align: left; }
+.quality-option[aria-pressed=true] { background: var(--focus); color: #143b34; }
 .channel-copy { flex: 1 1 auto; min-width: 0; }
 .channel-copy strong, .channel-copy small {
     display: block;

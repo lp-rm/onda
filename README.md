@@ -1,6 +1,8 @@
 # Onda Live
 
-Onda Live plays live TV from your own M3U playlist or Xtream Codes account. On Android and Windows you can also browse movies and series from compatible providers. The Android app adapts to a touchscreen or a TV remote.
+Onda Live plays live TV from your M3U playlist or Xtream Codes account. Browse the program guide, search for channels and save favorites. On Android, Windows and Samsung Tizen, you can also resume movies and series from compatible providers.
+
+[Android APK for phones and TVs](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) · [Windows x64](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-x64.zip) · [Windows ARM64](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-arm64.zip) · [Samsung setup](#samsung-tizen) · [LG setup](#lg-webos)
 
 <table>
   <tr>
@@ -25,25 +27,32 @@ The screenshots use fictional channels and schedules. Onda doesn’t include a T
 
 ## Downloads and compatibility
 
-| Platform | Onda version | Download or build | System requirements |
-| --- | --- | --- | --- |
-| Android phones and tablets | **1.5.19** | [Latest Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Android TV and Google TV | **1.5.19** | [Same Onda APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) | Android 7.0 or later |
-| Windows PC | **1.5.19** | [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-x64.zip) · [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-arm64.zip) | 64-bit Windows 10 or 11 |
-| LG webOS TV | 1.1.0 | [Build the LG packages](#build-from-source) | webOS TV 5.x or later, generally 2020 models onward |
-| Samsung Tizen TV | 1.1.0 | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
+Choose the operating system shown in your device settings. The same Android APK adapts to a touchscreen or a TV remote.
 
-**LG and Samsung are on older builds.** They support live TV, search, favorites and the program guide. Android and Windows also offer Night mode, group search with position recall, pinned groups and custom favorite order. Automatic update downloads are available on Android only.
+| Platform | Version | How to install | Requirements |
+| --- | --- | --- | --- |
+| Android phones and tablets | 1.5.19 | [APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) · [Instructions](#android-phones-and-tablets) | Android 7.0 or later |
+| Android TV and Google TV | 1.5.19 | [APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) · [Instructions](#android-tv-and-google-tv) | Android 7.0 or later |
+| Windows PC | 1.5.19 | [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-x64.zip) · [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-arm64.zip) · [Instructions](#windows) | 64-bit Windows 10 or 11 |
+| Samsung Tizen TV | 1.2.2 source | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
+| LG webOS TV | 1.1.0 source | [Build and install an IPK](#lg-webos) | webOS TV 5.x or later, generally 2020 models onward |
+
+**Updates** · Android [downloads updates automatically](#android-updates) and asks you to confirm installation. On Windows, download and extract the new ZIP. Samsung and LG use developer installs from source.
+
+**Windows 1.5.19** · The ZIP includes Continue Watching, episode tracking and subtitle sync. To use channel grouping and quality selection on Windows today, [build from source](#windows-desktop).
 
 The LG package choices set the resolution of the **menus**. Video quality depends on the TV and stream. For a brand that sells TVs with different systems, use the row for the operating system shown in the TV settings. [LG model years](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine) · [LG graphics and video resolution](https://webostv.developer.lge.com/develop/specifications/app-resolution) · [Samsung model years](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
 
-GitHub releases provide the Android APK and portable Windows ZIPs. For in-app updates on phones, tablets and TVs, [allow Onda Live to install updates](#android-updates). For LG and Samsung, [build the package locally](#build-from-source).
+### Features by platform
 
-### Channel quality on Android
-
-In **Playlists → Channel quality**, Onda defaults to **Highest available**. Matching versions of a channel share one row when their playlist, group, name and guide ID agree and the quality labels are unambiguous. Choose a quality in the player to remember it for that channel. If playback fails, Onda tries another stream without changing your preference.
-
-Your favorites keep their original stream IDs. If several favorites share a row, Onda shows it at the first saved position. Reordering or removing that row affects all its saved versions. Choose **Grouping off** to manage them individually.
+| Feature | Android phone and TV | Windows | Samsung 1.2.2 | LG 1.1.0 |
+| --- | --- | --- | --- | --- |
+| Live TV, search, favorites and program guide | Yes | Yes | Yes | Yes |
+| Night mode, pinned groups and favorite reordering | Yes | Yes | Yes | — |
+| [Channel grouping and quality selection](#channel-quality) | Yes | Source build | Yes | — |
+| [Movies and series](#movies-and-shows), resume and watch history | Yes | Yes | Yes | — |
+| [Subtitle timing](#subtitle-timing) | Yes | Yes | Supported tracks | — |
+| [Cast to a Google Cast receiver](#cast-from-android) | Phones and tablets | — | — | — |
 
 ## Install
 
@@ -101,52 +110,79 @@ The key command asks for the passphrase displayed on the TV. Extend the Develope
 
 ### Samsung Tizen
 
-1. Install Node.js, **Tizen Studio**, **Samsung TV Extensions**, and **Samsung Certificate Extension**. Run `node tv/prepare.mjs` from the project directory to generate `build/tv/tizen`. [Samsung TV SDK](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html)
-2. Enable Developer Mode on the TV and enter your computer’s local IP address. Connect to the TV with Tizen Studio’s **Device Manager** and permit app installation on the device. [Samsung TV connection guide](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html)
-3. Create a **Samsung TV** certificate profile in **Certificate Manager** and add the TV’s device ID (DUID). From `build/tv/tizen`, package the project with that profile. Use the generated `.wgt` filename and your TV target name in the install command. [Certificates](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/creating-certificates.html) · [Samsung CLI commands](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html)
+1. Connect the TV and computer to the same network. Install Node.js, **Tizen Studio**, **Samsung TV Extensions** and **Samsung Certificate Extension** on the computer. [Samsung TV SDK](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html)
+2. Enable Developer Mode on the TV and enter the computer’s local IP address. Connect to the TV in Tizen Studio’s **Device Manager**. [Samsung TV connection guide](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html)
+3. In **Certificate Manager**, create a **Samsung TV** certificate profile with the TV’s device ID (DUID). In **Device Manager**, permit app installation on the TV. Keep the author certificate for future updates. [Certificates](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/creating-certificates.html)
+4. From the project root, run the commands below with your certificate profile and TV target names. Use the filename printed by the packaging command if it differs. [Samsung CLI commands](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html)
 
 ```powershell
-tizen package -t wgt -s "YourCertificateProfile" -- .
-tizen install -t "YourTvTarget" -n "Onda Live.wgt" -- .
+npm ci --prefix tv
+node tv/prepare.mjs
+tizen build-web -- build/tv/tizen
+tizen package -t wgt -s "YourCertificateProfile" -o build/tv -- build/tv/tizen/.buildResult
+Copy-Item -LiteralPath "build/tv/Onda Live.wgt" -Destination "build/tv/OndaLive.wgt"
+tizen install -t "YourTvTarget" -n OndaLive.wgt -- build/tv
 tizen run -t "YourTvTarget" -p OndaLiveTV.OndaLive
 ```
 
-Samsung developer installs require the signed `.wgt` for the TV. Share the project with friends who will sign it themselves for their TVs.
+Open **Playlists → Add playlist** and select **Remember on this TV** to keep your login. To update, repeat the build and install steps with the same signing profile and leave the existing app installed.
+
+**Seeing only initials after upgrading?** Version 1.2.2 automatically requests missing logos in the background for older compatible Xtream libraries. It keeps existing channels and favorites. Channels without usable artwork still show initials.
 
 ## Watch
 
-1. Choose **Add playlist**. Under **Xtream Codes**, enter your server URL, username, and password to load live channels and the program guide together. Under **M3U**, paste a playlist URL or open an M3U or M3U8 file.
-2. Browse by group, search with partial words from channel names and groups in any order, or use **Favorites** to get back to saved channels. Search ignores case and accents and also accepts lineup numbers on Android phones and tablets, Windows, LG, and Samsung.
-3. Select a channel to watch and use **Channels** in the player to switch streams. On Android phones, tap the full-screen button for landscape playback.
+### Live TV
 
-On Android and Windows, open **Live TV → All groups**. Search for a group, use the star to pin it to the top, or select its name to browse channels. Reopen the list to return to your search and scroll position.
+1. Choose **Add playlist**. For **Xtream Codes**, enter the server URL, username and password. For **M3U**, paste a playlist URL or use the file picker where available. For large mixed playlists on Android, Windows and Samsung, select **Live TV only** to keep the live channels. **Refresh** reuses the filter.
+2. Browse by group or search using partial words from channel names and groups in any order. On Android, Windows and Samsung, open **Live TV → All groups** to search groups and pin favorites with the star. Reopening the group picker restores your search and position.
+3. Select a channel to play it. Open **Channels** in the player to switch channels. On Android phones, tap the full-screen button for landscape playback. On Samsung, open **Schedule** to see upcoming programs.
 
-Select the heart to save a channel. Select it again and choose **Remove** to take the channel out of Favorites. **Cancel** or **Back** keeps it in its original position.
+### Channel quality
 
-On Android and Windows, open **Favorites → Reorder** with two or more saved channels. On Windows, phones and tablets, use the arrows beside a channel and save the order.
+Available on Android 1.5.19, Samsung 1.2.2 and Windows builds from this source tree.
 
-On Android TV or Google TV, use the remote to reorder favorites. Press **Right** to reach **Save** when you're done.
+Onda groups quality variants when the playlist, group, base name and guide ID match and the quality labels are unambiguous. **Playlists → Channel quality** defaults to **Highest available**. You can also prefer FHD, HD or SD, or choose **Grouping off** to see every stream separately.
 
-- **Move one channel with the arrows.** With nothing selected, press **OK** to pick up a channel, move it with **Up** or **Down**, then press **OK** to place it.
-- **Move one or more channels to a position.** Press **Left** to select or deselect each channel. Press **OK**, enter the starting position and choose **Move**. The channels stay in their current list order. Press **Back** in the list to clear the selection.
+Select the current quality in the player to save a choice for that channel. If playback fails after retries, Onda tries another available stream without changing your preference. HEVC describes the video codec. When it’s the only quality label on a stream, its resolution is unknown.
 
-On a phone or tablet, tap the channel to enter a position. On Windows, click **Move to…**. Enter the new position (1 is first), choose **Move**, then save the order.
+**Favorites keep their original stream IDs.** If several favorites share a row, Onda shows it at the first saved position. Moving or removing that row affects all its saved versions. Choose **Grouping off** to manage them individually.
 
-On Windows, Android phones and tablets, choose **Live TV only** when adding a large M3U link to keep recognized live channels. **Refresh** downloads the playlist from the original link and applies the same filter.
+### Favorites
 
-Open **Movies & Shows** on Windows or Android TV, or **On demand** on Android phones and tablets. Browsing movies and series requires an Xtream Codes account or a compatible `get.php` playlist link with catalog access.
+Use the heart or **Save** in the player to add a favorite. Selecting it again asks for confirmation. **Cancel** or **Back** keeps the channel in its original position.
 
-Choose **Continue watching** to resume a movie or episode, or **Recently watched** to revisit past titles. Use **Start over** in the player to return to the beginning. Onda marks a title as watched at 95% and offers **Play next** when the next episode is available. Progress stays on this device for each playlist. On Windows, select **Remember on this PC** to keep it between sessions.
+On Android, Windows and Samsung, open **Favorites → Reorder** with at least two saved channels.
 
-To adjust embedded subtitles, select a subtitle track in **Audio & subtitles** or **Audio & CC**, then open **Subtitle timing**. Choose **Earlier** or **Later** in 0.1-second steps, or try **Auto-sync** during dialogue. Keep the menu open for about 30 seconds. If the match is unclear, Onda leaves the timing unchanged. Use **Undo** to revert an automatic adjustment or **Reset** to clear the offset.
+| Device | Move a channel | Move to a numbered position |
+| --- | --- | --- |
+| Android TV, Google TV and Samsung | Press **OK** to pick up a channel, **Up/Down** to move it and **OK** to place it. | Press **Left** to select one or more channels, then **OK**. Enter the first position and choose **Move**. |
+| Android phones and tablets | Tap the arrows next to the channel. | Tap the channel and enter its new position. |
+| Windows | Click the arrows next to the channel. | Click **Move to…**, enter a position and choose **Move**. |
 
-On Android, use **−5s** or **+5s** to skip five seconds in a movie or episode. On TV, press **Up** from the playback controls to focus the timeline, then **Left** or **Right** to move five seconds at a time. On a touchscreen, drag near the playhead for finer control or tap farther along the bar to jump.
+Save the order when you’re done. On TV, press **Right** to reach the save button. Moving several channels preserves their order.
 
-On Android and Windows, the player retries temporary connection failures while a channel is starting. If the attempts run out, retry manually or switch channels.
+### Movies and shows
+
+Open **Movies & Shows** on Windows, Samsung or Android TV, or **On demand** on Android phones and tablets. Your Xtream Codes account or compatible `get.php` link must provide catalog access.
+
+- **Continue watching** resumes a movie or episode. Choose **Start over** in the player to return to the beginning.
+- **Recently watched** lets you revisit previous titles. Onda marks a title as watched at 95% and offers **Play next** when the next episode is available.
+- Progress stays on the device for each playlist. Select **Remember on this PC** or **Remember on this TV** when adding a playlist on Windows or Samsung to keep it between sessions.
+- On Android TV and Samsung, press **Up** from the playback controls to focus the timeline and **Left/Right** to move in five-second steps. Press **Up** again to hide the controls. On Android touchscreens, drag near the playhead for finer control. On Windows, **J/L** skips 15 seconds.
+
+### Subtitle timing
+
+For movies and episodes, choose a subtitle track in **Audio & subtitles** or **Audio & CC**, then open **Subtitle timing**. Choose **Earlier** or **Later** in 0.1-second steps. Where available, **Auto-sync** listens for a match during dialogue. Keep the menu open for about 30 seconds. If the match is unclear, Onda leaves the timing unchanged. Choose **Undo** to revert an adjustment or **Reset** to clear the offset.
+
+On Samsung, Onda can delay text captions locally. Advancing captions and automatic matching depend on the TV and track format. [Samsung AVPlay](https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/avplay-api.html)
+
+### Picture-in-picture on Android
 
 On phones and tablets that support picture-in-picture (Android 8.0 and newer), go to **Home** while video is playing to keep it in a floating window. Tap the window to expand or close it. Android’s picture-in-picture permission for Onda Live must be enabled. [Android picture-in-picture](https://developer.android.com/develop/ui/views/picture-in-picture)
 
-On Android, choose **Try the demo** to load public test streams before adding a provider. Live rewind, audio selection, and captions depend on the player and the stream.
+### Playlists and saved data
+
+To try public test streams before adding a playlist, choose **Try the demo** on Android phones and tablets or **Try demo** on Android TV and Samsung.
 
 Android encrypts the saved library with an Android Keystore key. On LG and Samsung, selecting **Remember on this TV** stores provider links in the app’s local storage. Use it on a TV you control. Each device starts with an empty library. [Android Keystore documentation](https://developer.android.com/privacy-and-security/keystore)
 
@@ -160,13 +196,17 @@ The receiver opens the stream URL directly. Compatibility depends on the stream 
 
 ## Program guide
 
-On Windows and Android TV, compatible Xtream providers supply schedules for individual channels. Onda loads listings for the channels in view, preloads nearby ones and caches the results for later visits.
+On Android TV, Windows and Samsung, compatible Xtream providers supply schedules for individual channels. Onda loads listings for the channels in view, preloads nearby ones and caches the results for later visits.
 
 Onda Live looks for a guide link in each playlist and can detect the standard XMLTV endpoint for compatible provider links. To enter or refresh a guide yourself, open **Playlists** and choose **Program guide (EPG)** or **Guide settings** for the playlist.
 
-The app accepts plain and gzip-compressed XMLTV. It matches schedules by the playlist’s `tvg-id` or channel name, shows what’s on now and next, and displays up to 48 hours of upcoming listings in the phone’s local time. [XMLTV format reference](https://github.com/XMLTV/xmltv/blob/master/xmltv.dtd)
+Onda matches XMLTV schedules by the playlist’s `tvg-id` or channel name and shows what’s on now and next. On Android phones, the guide displays up to 48 hours of upcoming listings in local time. [XMLTV format reference](https://github.com/XMLTV/xmltv/blob/master/xmltv.dtd)
 
 ## Build from source
+
+Choose the section for your platform and run its commands from the project root.
+
+### Android
 
 Install JDK 17 and Android SDK Platform 36. Set `ANDROID_HOME` to your SDK directory, or open this folder in Android Studio and let it configure the SDK. The app runs on Android 7.0 and newer.
 
@@ -174,16 +214,23 @@ Install JDK 17 and Android SDK Platform 36. Set `ANDROID_HOME` to your SDK direc
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
 ```
 
-The installable debug package is at `app/build/outputs/apk/debug/app-debug.apk`. Running `node tv/prepare.mjs` prepares the LG and Tizen app folders under `build/tv`. Build the LG packages with the official webOS CLI, including the playlist download service.
+The installable debug package is at `app/build/outputs/apk/debug/app-debug.apk`.
+
+### LG and Samsung TV
+
+Install Node.js and prepare the shared TV files. The first two commands generate the LG and Samsung project folders. For Samsung, continue with [signing and installation](#samsung-tizen). For LG, run the remaining commands with the webOS CLI to package the UI and playlist download service.
 
 ```powershell
+npm ci --prefix tv
 node tv/prepare.mjs
 New-Item -ItemType Directory -Force build/tv/packages-uhd, build/tv/packages-hd
 ares-package -o build/tv/packages-uhd build/tv/webos tv/webos/service
 ares-package -o build/tv/packages-hd build/tv/webos-hd tv/webos/service
 ```
 
-Use `build/tv/tizen` as the input for Samsung’s signing step. The LG build bundles `webOSTV.js` from LG’s webOS CLI template for the service connection. [LG JavaScript service reference](https://webostv.developer.lge.com/develop/guides/js-service-usage)
+The LG build bundles `webOSTV.js` from LG’s webOS CLI template for the service connection. [LG JavaScript service reference](https://webostv.developer.lge.com/develop/guides/js-service-usage)
+
+### Windows desktop
 
 On Windows, install Node.js 22.12 or later and Visual Studio 2022 Build Tools with **Desktop development with C++**, the MSVC v143 x64 and ARM64 build tools, and a Windows 10 or 11 SDK. Run the desktop build from the project root.
 
@@ -195,4 +242,13 @@ npm --prefix desktop run package
 
 The first build downloads [VideoLAN.LibVLC.Windows 3.0.24](https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24) and the [matching VLC source archive](https://download.videolan.org/pub/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz) and verifies their checksums. The packaging command writes the x64 and ARM64 ZIPs to `build/desktop`. See `resources/vlc/licenses` for the bundled notices and review the licenses for libVLC and its plugins before redistributing.
 
-The Android demo uses the [Unified Streaming live test feed](https://docs.unified-streaming.com/best-practice/dai.html) and sample streams from the [ExoPlayer demo](https://github.com/google/ExoPlayer/blob/release-v2/demos/main/src/main/assets/media.exolist.json).
+### Test the TV and Windows code
+
+After installing the TV and desktop dependencies, run the shared tests from the project root. The Samsung UI tests use Chrome with sample data at 720p and 1080p.
+
+```powershell
+node --test tv/test/*.test.cjs desktop/test/*.test.cjs
+npm --prefix tv run test:ui
+```
+
+The Android and Samsung demos use the [Unified Streaming live test feed](https://demo.unified-streaming.com/k8s/live/scte35.isml/.m3u8) and sample streams from the [ExoPlayer demo](https://github.com/google/ExoPlayer/blob/release-v2/demos/main/src/main/assets/media.exolist.json).

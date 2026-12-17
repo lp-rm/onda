@@ -1,8 +1,15 @@
-(function () {
+(function start(samsungState) {
     "use strict";
 
     var STORE = "onda-live-tv-v1";
     var desktop = document.documentElement.classList.contains("desktop");
+    var samsung = !!window.OndaSamsung;
+    if (samsung && !window.OndaSamsung.ready) {
+        window.OndaSamsung.open(STORE).then(start);
+        return;
+    }
+    var enhanced = desktop || samsung;
+    var quality = window.OndaQuality;
     var device = desktop ? "this PC" : "this TV";
     var PAGE_SIZE = 60;
     var tabs = [
@@ -11,7 +18,7 @@
         { id: "favorites", label: "Favorites", symbol: "♡" },
         { id: "playlists", label: "Playlists", symbol: "▤" }
     ];
-    if (desktop) tabs[1] = { id: "ondemand", label: "Movies & Shows" };
+    if (enhanced) tabs[1] = { id: "ondemand", label: "Movies & Shows" };
     var elements = {};
     ["library", "navigation", "screen", "add-playlist", "player", "player-chrome", "video", "avplay",
         "player-name", "player-current", "player-status", "player-back", "player-favorite", "player-guide",
@@ -19,11 +26,18 @@
         elements[id] = document.getElementById(id);
     });
     var data = window.OndaData;
-    var feed = desktop ? window.OndaFeed : data;
+    var feed = enhanced ? window.OndaFeed : data;
     var stored = readStore();
     var playlists = stored.playlists;
     delete stored.playlists;
     var favorites = new Set(stored.favorites);
+    var qualityMode = stored.qualityMode || 0;
+    var preferences = stored.qualities || {};
+    var listings = new Map(), bySource = new Map();
+    var alternatives = [], currentSource;
+    var qualityButton = button("", "control", "stream-quality", chooseSource);
+    qualityButton.hidden = true;
+    if (quality) elements["player-favorite"].parentNode.prepend(qualityButton);
     var savedGroups = new Set(stored.groups);
     var night = !!stored.night;
     var remembered = new Set(playlists.map(function (playlist) { return playlist.id; }));
@@ -48,7 +62,7 @@
     var controlTimer;
     var chromeVisible = true;
     var browserPreview = !window.webapis && !window.PalmSystem && !/webos|netcast/i.test(navigator.userAgent);
-    var library = desktop && window.OndaLibrary({ node: node, button: button, channelLogo: channelLogo,
+    var library = enhanced && window.OndaLibrary({ node: node, button: button, channelLogo: channelLogo,
         setModal: setModal, drawDialog: drawDialog, closeModal: closeModal, savedGroups: savedGroups, persist: persist });
     var guideTimer;
 
@@ -61,6 +75,10 @@
             renderPlayerStatus();
         },
         onError: function (message) {
+            if (tuned && alternatives.length) {
+                playSource();
+                return;
+            }
             playerState = "error";
             playerError = message;
             renderPlayerStatus();
@@ -69,12 +87,14 @@
 
     function readStore() {
         try {
-            var saved = desktop ? (window.ondaDesktopStore && window.ondaDesktopStore.read()) : localStorage.getItem(STORE);
-            var state = JSON.parse(saved || "null") || {};
+            var saved = desktop ? (window.ondaDesktopStore && window.ondaDesktopStore.read()) : samsung ? null : localStorage.getItem(STORE);
+            var state = (samsung ? samsungState : JSON.parse(saved || "null")) || {};
             return {
                 favorites: Array.isArray(state.favorites) ? state.favorites : [],
                 groups: Array.isArray(state.groups) ? state.groups : [],
                 night: state.night,
+                qualityMode: state.qualityMode,
+                qualities: state.qualities,
                 recent: Array.isArray(state.recent) ? state.recent : [],
                 subtitleBackground: state.subtitleBackground,
                 playlists: Array.isArray(state.playlists) ? state.playlists.filter(function (playlist) {
@@ -88,17 +108,20 @@
 
     function persist() {
         try {
-            if (desktop) stored.recent = recent.map(function (entry) { return entry.id; });
-            var saved = JSON.stringify({
+            if (enhanced) stored.recent = recent.map(function (entry) { return entry.id; });
+            var state = {
                 favorites: Array.from(favorites),
-                groups: desktop ? Array.from(savedGroups) : undefined,
-                night: desktop ? night : undefined,
-                recent: desktop ? stored.recent : undefined,
+                qualityMode: qualityMode,
+                qualities: preferences,
+                groups: enhanced ? Array.from(savedGroups) : undefined,
+                night: enhanced ? night : undefined,
+                recent: enhanced ? stored.recent : undefined,
                 subtitleBackground: desktop ? window.OndaDesktopPlayer.subtitleBackground : undefined,
                 playlists: playlists.filter(function (playlist) { return remembered.has(playlist.id); })
-            });
-            if (desktop) window.ondaDesktopStore.write(saved);
-            else localStorage.setItem(STORE, saved);
+            };
+            if (samsung) window.OndaSamsung.save(state).catch(function () { notify("This TV could not save your changes."); });
+            else if (desktop) window.ondaDesktopStore.write(JSON.stringify(state));
+            else localStorage.setItem(STORE, JSON.stringify(state));
             return true;
         } catch (error) {
             notify(desktop ? "This PC could not save your changes." : "This TV could not save your changes.");
@@ -136,18 +159,27 @@
     }
 
     function refreshIndex() {
-        if (desktop) window.OndaCatalog.reset(playlists, remembered);
+        if (enhanced) window.OndaCatalog.reset(playlists, remembered);
         channels = [];
         numbers = Object.create(null);
         owners = Object.create(null);
+        listings.clear();
+        bySource.clear();
         playlists.forEach(function (playlist) {
-            playlist.channels.forEach(function (channel) {
+            var list = quality ? quality.group(playlist, qualityMode !== quality.modes.length - 1) : playlist.channels;
+            listings.set(playlist.id, list);
+            list.forEach(function (channel) {
                 channels.push(channel);
-                numbers[channel.id] = channels.length;
-                owners[channel.id] = playlist;
+                function link(source) {
+                    numbers[source.id] = channels.length;
+                    owners[source.id] = playlist;
+                    bySource.set(source.id, channel);
+                }
+                if (channel.sources) channel.sources.forEach(function (s) { link(s.channel); });
+                else link(channel);
             });
         });
-        if (desktop) recent = (stored.recent || []).map(function (id) {
+        if (enhanced) recent = (stored.recent || []).map(function (id) {
             return channels[numbers[id] - 1];
         }).filter(Boolean);
     }
@@ -175,7 +207,9 @@
                 var bounds = container.getBoundingClientRect();
                 var rect = item.getBoundingClientRect();
                 var padding = 8;
-                if (rect.top < bounds.top + padding) container.scrollTop -= bounds.top + padding - rect.top;
+                var pinned = samsung && container === elements.screen && container.querySelector(".live-tools, .page-head");
+                var top = bounds.top + padding + (pinned && !pinned.contains(item) ? pinned.offsetHeight : 0);
+                if (rect.top < top) container.scrollTop -= top - rect.top;
                 else if (rect.bottom > bounds.bottom - padding) container.scrollTop += rect.bottom - bounds.bottom + padding;
                 if (rect.left < bounds.left + padding) container.scrollLeft -= bounds.left + padding - rect.left;
                 else if (rect.right > bounds.right - padding) container.scrollLeft += rect.right - bounds.right + padding;
@@ -199,6 +233,7 @@
             focusItem(all[0]);
             return;
         }
+        if (samsung && window.OndaSamsung.move(active, direction, all, focusItem)) return;
         var origin = active.getBoundingClientRect();
         var vertical = direction === "up" || direction === "down";
         var multiplier = direction === "up" || direction === "left" ? -1 : 1;
@@ -227,8 +262,10 @@
 
     function pageHeader(title, description) {
         var header = node("header", "page-head");
-        header.appendChild(node("h1", "", title));
-        if (description) header.appendChild(node("p", "", description));
+        var text = samsung ? node("div", "page-title") : header;
+        text.appendChild(node("h1", "", title));
+        if (description) text.appendChild(node("p", "", description));
+        if (samsung) header.appendChild(text);
         return header;
     }
 
@@ -316,13 +353,13 @@
 
     function visibleChannels() {
         var source = tab === "live" && playlistScope ? findPlaylist(playlistScope) : null;
-        var list = source ? source.channels : channels;
+        var list = source ? listings.get(source.id) : channels;
         if (tab === "favorites") {
-            if (desktop) return Array.from(favorites, function (id) { return channels[numbers[id] - 1]; }).filter(Boolean);
+            if (quality) return Array.from(quality.savedRows(favorites, bySource).keys(), function (id) { return bySource.get(id); });
             return list.filter(function (channel) { return favorites.has(channel.id); });
         }
         if (tab === "live" && groupScope !== null) list = list.filter(function (channel) { return channel.group === groupScope; });
-        if (tab === "search" || (desktop && tab === "live" && query)) return data.searchChannels(list, query, numbers);
+        if (tab === "search" || (enhanced && tab === "live" && query)) return data.searchChannels(list, query, numbers);
         return list;
     }
 
@@ -339,7 +376,7 @@
         elements.navigation.textContent = "";
         tabs.forEach(function (entry) {
             var tabButton = button("", "nav-button", "nav-" + entry.id, function () { setTab(entry.id); });
-            var symbol = desktop ? library.icon(entry.id) : node("span", "", entry.symbol);
+            var symbol = enhanced ? library.icon(entry.id) : node("span", "", entry.symbol);
             symbol.setAttribute("aria-hidden", "true");
             tabButton.appendChild(symbol);
             tabButton.appendChild(document.createTextNode(entry.label));
@@ -348,10 +385,11 @@
         });
 
         var screen = elements.screen;
+        if (samsung) screen.dataset.tab = tab;
         var oldScroll = screen.scrollTop;
         screen.textContent = "";
         if (tab === "live") renderLive(screen);
-        else if (desktop && tab === "ondemand") window.OndaCatalog.render(screen, playlists, {
+        else if (enhanced && tab === "ondemand") window.OndaCatalog.render(screen, playlists, {
             play: function (channel) { tune(channel, []); }, addPlaylist: openImport, notify: notify
         });
         else if (tab === "search") renderSearch(screen);
@@ -363,7 +401,7 @@
 
     function renderLive(screen) {
         var playlist = playlistScope && findPlaylist(playlistScope);
-        var source = playlist ? playlist.channels : channels;
+        var source = playlist ? listings.get(playlist.id) : channels;
         var visible = visibleChannels();
         var last = recent.find(function (channel) {
             return !playlist || owners[channel.id] === playlist;
@@ -374,7 +412,7 @@
             return list.find(function (item) { return item.tvgId; }) ||
                 list.find(function (item) { return !/^[✦✧★●═]|account (?:info|details)|subscription (?:info|details)/i.test(item.name); }) || list[0];
         }
-        if (desktop) featured = pickFeature(visible) || pickFeature(source);
+        if (enhanced) featured = pickFeature(visible) || pickFeature(source);
         var hero = node("section", featured ? "hero" : "hero hero-empty");
         var content = node("div", "hero-inner");
         if (featured) {
@@ -387,36 +425,49 @@
             detail.dataset.fallback = featured.group || "Live TV";
             content.appendChild(detail);
             content.appendChild(button("▶  Watch channel", "button primary", "hero-watch", function () {
-                tune(featured, desktop ? visible : source);
+                tune(featured, enhanced ? visible : source);
             }));
         } else {
             content.appendChild(node("h1", "", "Live TV"));
             content.appendChild(node("p", "", "Connect your TV provider or import an M3U playlist to start watching."));
             content.appendChild(button("＋  Add playlist", "button primary", "hero-add", openImport));
+            if (samsung && !playlists.length) content.appendChild(button("Try demo", "button", "hero-demo", function () {
+                var demo = window.OndaSamsung.demo;
+                playlists.push(demo);
+                remembered.add(demo.id);
+                persist();
+                refreshIndex();
+                renderLibrary(samsung ? "live-groups" : "hero-watch");
+            }));
         }
         hero.appendChild(content);
-        screen.appendChild(hero);
+        if (!samsung || !featured) screen.appendChild(hero);
         if (!featured) return;
 
-        if (playlist) {
+        if (playlist && !samsung) {
             var scope = node("div", "scope");
             scope.appendChild(node("p", "", playlist.name));
             scope.appendChild(button("Show all playlists", "button", "clear-scope", function () { setTab("live"); }));
             screen.appendChild(scope);
         }
-        if (desktop) {
+        if (enhanced) {
             library.live(screen, source, playlistScope, groupScope, query, function (group, term) {
                 if (groupScope !== group || query !== term) {
                     groupScope = group;
                     query = term;
                     limit = PAGE_SIZE;
                     visible = visibleChannels();
+                    if (samsung) screen.scrollTop = 0;
                 }
                 var results = screen.querySelector(".live-results");
                 if (!results) return;
                 results.textContent = "";
                 hero.hidden = visible.length === 0;
-                results.appendChild(sectionHeader(group || "Channels", visible.length));
+                if (samsung) {
+                    var caption = term ? visible.length + " matches for “" + term + "”" :
+                        playlist ? playlist.name : visible.length + (visible.length === 1 ? " channel" : " channels");
+                    screen.querySelector(".page-title p").textContent = caption;
+                } else results.appendChild(sectionHeader(group || "Channels", visible.length));
                 if (visible.length) {
                     featured = pickFeature(visible);
                     title.textContent = featured.name;
@@ -428,6 +479,10 @@
                 else results.appendChild(emptyMessage("No matching channels", "Try another name or group."));
                 refreshProgrammeLabels();
             });
+            if (samsung && playlist) {
+                var pick = screen.querySelector(".group-picker");
+                pick.parentNode.insertBefore(button("All playlists", "button", "clear-scope", function () { setTab("live"); }), pick);
+            }
             return;
         }
         screen.appendChild(sectionHeader("Channels", visible.length));
@@ -489,21 +544,37 @@
 
     function renderFavorites(screen) {
         var saved = visibleChannels();
-        var header = pageHeader("Favorites", saved.length ? null : "Save channels to find them here.");
-        if (desktop && saved.length > 1) header.appendChild(button("Reorder", "button", "reorder", function () {
-            library.reorder(saved, function (ids) {
-                favorites = new Set(ids);
+        var header = pageHeader("Favorites", samsung ? saved.length + (saved.length === 1 ? " channel" : " channels") : saved.length ? null : "Save channels to find them here.");
+        if (enhanced && saved.length > 1) header.appendChild(button("Reorder", "button", "reorder", function () {
+            var reorder = samsung ? window.OndaSamsung.reorder : library.reorder;
+            reorder(saved, function (ids) {
+                if (ids.every(function (id, index) { return saved[index].id === id; })) { renderLibrary("reorder"); return; }
+                var savedIds = quality.savedRows(favorites, bySource);
+                var order = new Set();
+                ids.forEach(function (id) { savedIds.get(id).forEach(function (key) { order.add(key); }); });
+                favorites.forEach(function (id) { order.add(id); });
+                favorites = order;
                 persist();
                 renderLibrary("reorder");
             });
         }));
         screen.appendChild(header);
         if (saved.length) renderChannelList(screen, saved, "favorites", false);
-        else screen.appendChild(emptyMessage("No saved channels", "Select the heart beside a channel to save it.", "Browse channels", function () { setTab("live"); }));
+        else screen.appendChild(emptyMessage("No saved channels", samsung ? "Choose Save while watching a channel." : "Select the heart beside a channel to save it.", "Browse channels", function () { setTab("live"); }));
     }
 
     function renderPlaylists(screen) {
-        screen.appendChild(pageHeader("Playlists"));
+        var header = pageHeader("Playlists", samsung ? remembered.size + " saved" : null);
+        if (quality) header.appendChild(button(samsung ? "Channel quality" : "Channel quality · " + quality.modes[qualityMode], "button", "quality-mode", function () {
+            qualityMenu("Channel quality", quality.modes, qualityMode, function (index) {
+                qualityMode = index;
+                refreshIndex();
+                persist();
+                renderLibrary("quality-mode");
+            });
+        }));
+        if (samsung) header.appendChild(button("＋ Add playlist", "button", "playlist-add", openImport));
+        screen.appendChild(header);
         if (!playlists.length) {
             screen.appendChild(emptyMessage("No playlists yet", "You can connect with Xtream Codes or use an M3U link or file.", "Add playlist", openImport));
             return;
@@ -515,7 +586,7 @@
             card.appendChild(node("h2", "", playlist.name));
             var detail = count + (count === 1 ? " channel" : " channels");
             if (remembered.has(playlist.id)) detail += " · Remembered on " + device;
-            if (desktop && feed.supportsGuide(playlist)) detail += " · Per-channel guide";
+            if (enhanced && feed.supportsGuide(playlist)) detail += " · Per-channel guide";
             else if (guide && guide.loading) detail += " · Loading program guide…";
             else if (guide && Object.keys(guide.programmes).length) detail += " · Program guide available";
             card.appendChild(node("p", "", detail));
@@ -527,9 +598,9 @@
                 query = "";
                 limit = PAGE_SIZE;
                 elements.screen.scrollTop = 0;
-                renderLibrary("hero-watch");
+                renderLibrary(samsung ? "live-groups" : "hero-watch");
             }));
-            if (desktop && playlist.source) actions.appendChild(button("Refresh", "button", "refresh-" + playlist.id, function () {
+            if (enhanced && playlist.source) actions.appendChild(button("Refresh", "button", "refresh-" + playlist.id, function () {
                 refreshPlaylist(playlist);
             }));
             actions.appendChild(button("Guide settings", "button", "guide-" + playlist.id, function () { openGuideSettings(playlist); }));
@@ -559,7 +630,7 @@
             }));
         }
         refreshProgrammeLabels(rows);
-        if (desktop) preloadSchedules();
+        if (enhanced) preloadSchedules();
     }
 
     function channelRow(channel, list, prefix, switcher) {
@@ -578,16 +649,27 @@
         metadata.dataset.fallback = channel.group || "Live TV";
         copy.appendChild(metadata);
         play.appendChild(copy);
+        if (channel.sources) {
+            var levels = new Set(channel.sources.map(function (s) { return s.quality; }));
+            play.appendChild(node("span", "quality-summary", Array.from(levels).join(" · ")));
+        }
         if (tuned && tuned.id === channel.id) play.setAttribute("aria-current", "true");
         row.appendChild(play);
 
+        var saved = isSaved(channel);
+        if (samsung && !switcher) {
+            if (channel.sources) copy.appendChild(play.querySelector(".quality-summary"));
+            if (prefix === "live") {
+                if (saved) play.appendChild(node("span", "saved-mark", "♥"));
+                return row;
+            }
+        }
         var actions = node("div", "channel-actions");
-        if (!switcher && (programmesFor(channel).length || (desktop && feed.supportsGuide(ownerOf(channel))))) {
+        if (!samsung && !switcher && (programmesFor(channel).length || (enhanced && feed.supportsGuide(ownerOf(channel))))) {
             actions.appendChild(button("◷", "button icon-button", prefix + "-guide-" + channel.id, function () {
                 openSchedule(channel);
             }, "Program guide for " + channel.name));
         }
-        var saved = favorites.has(channel.id);
         var save = button(saved ? "♥" : "♡", "button icon-button", prefix + "-save-" + channel.id, function () {
             toggleFavorite(channel, save.dataset.focus);
         }, (saved ? "Remove " : "Save ") + channel.name + (saved ? " from favorites" : " to favorites"));
@@ -599,13 +681,19 @@
 
     function channelLogo(channel) {
         var logo = node("span", "logo");
+        if (samsung) logo.dataset.channel = channel.id;
         logo.dataset.color = String(channel.name.charCodeAt(0) % 5);
         logo.setAttribute("aria-hidden", "true");
         var initials = node("span", "", channel.name.trim().split(/\s+/).slice(0, 2).map(function (word) {
             return word.charAt(0).toUpperCase();
         }).join(""));
         logo.appendChild(initials);
-        if (/^https?:\/\//i.test(channel.logo || "")) {
+        var artwork = channel.logo;
+        if (samsung && !artwork && channel.sources) {
+            var source = channel.sources.find(function (s) { return s.channel.logo; });
+            if (source) artwork = source.channel.logo;
+        }
+        if (/^https?:\/\//i.test(artwork || "")) {
             var image = node("img");
             image.alt = "";
             image.hidden = !desktop;
@@ -618,7 +706,7 @@
                 image.hidden = false;
                 initials.hidden = true;
             });
-            image.src = channel.logo;
+            image.src = artwork;
             logo.appendChild(image);
         }
         return logo;
@@ -632,15 +720,21 @@
             if (!channel) return;
             var entries = nowAndNext(channel, now);
             label.classList.toggle("programme-current", !!entries.current);
-            label.textContent = entries.current ? "Now · " + entries.current.title
+            label.textContent = entries.current ? (samsung && label.tagName === "SMALL" ? "" : "Now · ") + entries.current.title
                 : entries.next ? "Next · " + entries.next.title : label.dataset.fallback;
+        });
+    }
+
+    function isSaved(channel) {
+        return favorites.has(channel.id) || !!channel.sources && channel.sources.some(function (s) {
+            return favorites.has(s.channel.id);
         });
     }
 
     function toggleFavorite(channel, key) {
         var switcher = modal && modal.kind === "switcher" ? modal : null;
         var scroll = switcher && elements.dialog.querySelector(".dialog-scroll").scrollTop;
-        if (!favorites.has(channel.id)) {
+        if (!isSaved(channel)) {
             favorites.add(channel.id);
             persist();
             if (tuned) refreshPlayer();
@@ -666,6 +760,7 @@
                 else operation.returning = neighbor ? "favorites-save-" + neighbor.id : "empty-action";
             }
             favorites.delete(channel.id);
+            if (channel.sources) channel.sources.forEach(function (s) { favorites.delete(s.channel.id); });
             persist();
             if (tuned) refreshPlayer();
             else renderLibrary();
@@ -695,6 +790,7 @@
         }
         modal = null;
         elements.overlay.hidden = true;
+        if (samsung) elements.overlay.classList.remove("sync-open");
         if (desktop) elements.library.inert = elements.player.inert = false;
         elements.dialog.textContent = "";
         if (tuned) revealControls();
@@ -743,7 +839,7 @@
         operation.mode = "xtream";
         operation.values = { server: "", username: "", password: "", url: "", name: "" };
         operation.remember = false;
-        operation.liveOnly = false;
+        operation.liveOnly = samsung;
         renderImport("mode-xtream");
     }
 
@@ -793,7 +889,7 @@
         } else {
             addField("url", "Playlist URL", "url", "https://…");
             addField("name", "Playlist name (optional)", "text");
-            if (desktop) {
+            if (enhanced) {
                 var label = node("label", "checkbox");
                 var liveOnly = node("input");
                 liveOnly.type = "checkbox";
@@ -876,10 +972,10 @@
             refreshIndex();
             closeModal(false);
             setTab("live");
-            restoreFocus("hero-watch");
+            restoreFocus(samsung ? "live-groups" : "hero-watch");
             notify(playlist.name + " is ready." + (!saved && operation.remember ?
                 (desktop ? " This PC could not remember it." : " This TV could not remember it.") : ""));
-            if (playlist.guideUrl && !(desktop && feed.supportsGuide(playlist))) refreshGuide(playlist);
+            if (playlist.guideUrl && !(enhanced && feed.supportsGuide(playlist))) refreshGuide(playlist);
         }, function (failure) {
             operation.working = false;
             operation.readingFile = false;
@@ -959,7 +1055,7 @@
             operation.url = value;
             apply.disabled = !value.trim();
         }));
-        form.appendChild(node("p", "dialog-subtitle", desktop && feed.supportsGuide(playlist)
+        form.appendChild(node("p", "dialog-subtitle", enhanced && feed.supportsGuide(playlist)
             ? "Schedules load as you browse. Enter a URL to use a custom XMLTV guide."
             : playlist.guideUrl
             ? "A guide source is configured. Add a new URL to replace it."
@@ -968,7 +1064,7 @@
         if (guide && guide.error) form.appendChild(node("p", "error", guide.error));
         var controls = node("div", "dialog-actions");
         controls.appendChild(apply);
-        if (playlist.guideUrl && !(desktop && feed.supportsGuide(playlist))) {
+        if (playlist.guideUrl && (samsung || !(enhanced && feed.supportsGuide(playlist)))) {
             var refresh = button("Refresh guide", "button", "refresh-guide", function () { refreshGuide(playlist); });
             refresh.disabled = !!(guide && guide.loading);
             controls.appendChild(refresh);
@@ -977,7 +1073,7 @@
             event.preventDefault();
             if (!operation.url.trim()) return;
             var updated = Object.assign({}, playlist, { guideUrl: operation.url.trim() });
-            if (desktop) updated.guideOverride = updated.guideUrl;
+            if (enhanced) updated.guideOverride = updated.guideUrl;
             playlists = playlists.map(function (entry) { return entry.id === updated.id ? updated : entry; });
             operation.playlist = updated;
             operation.url = "";
@@ -1024,7 +1120,7 @@
 
     function openSchedule(channel) {
         setModal("schedule").channel = channel;
-        if (desktop) requestSchedule(channel, true);
+        if (enhanced) requestSchedule(channel, true);
         renderSchedule("schedule-first");
     }
 
@@ -1040,11 +1136,11 @@
         var controls = node("div", "dialog-actions");
         if (playlist) controls.appendChild(button("Guide settings", "button", "schedule-settings", function () { openGuideSettings(playlist); }));
         content.appendChild(controls);
-        var loading = (guide && guide.loading) || (desktop && modal.loading);
+        var loading = (guide && guide.loading) || (enhanced && modal.loading);
         if (loading) content.appendChild(node("p", "dialog-subtitle", "Loading program guide…"));
         if (guide && guide.error) content.appendChild(node("p", "error", guide.error));
         if (!entries.length && !loading) {
-            content.appendChild(emptyMessage("No upcoming programs", desktop && feed.supportsGuide(playlist)
+            content.appendChild(emptyMessage("No upcoming programs", enhanced && feed.supportsGuide(playlist)
                 ? "No listings are available for this channel." : "Add or refresh an XMLTV source in Guide settings."));
         }
         var previousDay = "";
@@ -1110,12 +1206,12 @@
         tuningList = channel.onDemand ? [] : queue.length ? queue : channels;
         if (!channel.onDemand) {
             recent = [channel].concat(recent.filter(function (entry) { return entry.id !== channel.id; })).slice(0, 8);
-            if (desktop) {
+            if (enhanced) {
                 stored.recent = recent.map(function (entry) { return entry.id; });
                 requestSchedule(channel);
             }
         }
-        if (desktop) {
+        if (enhanced) {
             ["previous", "next", "player-favorite", "player-guide", "player-channels"].forEach(function (id) {
                 elements[id].hidden = !!channel.onDemand;
             });
@@ -1133,7 +1229,40 @@
             elements.player.tabIndex = -1;
             elements.player.focus();
         } else restoreFocus(previousChannel ? focusKey() : "player-channels", "player-back");
-        playback.play(channel);
+        alternatives = quality ? quality.order(channel, preferences[channel.qualityKey], qualityMode) : [];
+        playSource();
+    }
+
+    function playSource() {
+        currentSource = alternatives.shift();
+        qualityButton.hidden = !currentSource;
+        if (currentSource) qualityButton.textContent = currentSource.label;
+        playback.play(currentSource ? currentSource.channel : tuned);
+    }
+
+    function chooseSource() {
+        if (!tuned || !tuned.sources) return;
+        qualityMenu("Stream quality", tuned.sources.map(function (s) { return s.label; }),
+            tuned.sources.indexOf(currentSource), function (index) {
+                var choice = tuned.sources[index];
+                preferences[tuned.qualityKey] = choice.label;
+                persist();
+                if (currentSource !== choice || playerState === "error") tune(tuned, tuningList);
+            });
+    }
+
+    function qualityMenu(title, labels, selected, pick) {
+        setModal("quality");
+        var host = drawDialog(title, false);
+        labels.forEach(function (label, i) {
+            var option = button((i === selected ? "✓  " : "") + label, "button quality-option", "quality-" + i, function () {
+                closeModal();
+                pick(i);
+            });
+            option.setAttribute("aria-pressed", String(i === selected));
+            host.appendChild(option);
+        });
+        restoreFocus("quality-" + selected, "dialog-close");
     }
 
     function closePlayer() {
@@ -1142,6 +1271,7 @@
         clearTimeout(controlTimer);
         tuned = null;
         tuningList = [];
+        alternatives = [];
         playback.stop();
         elements.player.hidden = true;
         elements.library.hidden = false;
@@ -1166,8 +1296,12 @@
         if (entries.current) description.push("Now · " + entries.current.title);
         if (entries.next) description.push("Next · " + entries.next.title);
         elements["player-name"].textContent = tuned.name;
+        if (samsung) {
+            elements["player-back"].textContent = tuned.onDemand ? "‹ Movies & Shows" : "‹ Back";
+            elements["player-back"].setAttribute("aria-label", tuned.onDemand ? "Back to Movies & Shows" : "Back to channels");
+        }
         elements["player-current"].textContent = description.length ? description.join("   |   ") : (tuned.group || "");
-        var saved = favorites.has(tuned.id);
+        var saved = isSaved(tuned);
         elements["player-favorite"].textContent = saved ? "♥ Saved" : "♡ Save";
         elements["player-favorite"].setAttribute("aria-pressed", String(saved));
         var index = tuningIndex();
@@ -1197,7 +1331,7 @@
     }
 
     function revealControls() {
-        if (!tuned) return;
+        if (!tuned || (samsung && elements.overlay.classList.contains("sync-open"))) return;
         clearTimeout(controlTimer);
         chromeVisible = true;
         elements.player.classList.remove("controls-hidden");
@@ -1214,7 +1348,10 @@
     function togglePlayback() {
         if (!tuned || modal) return;
         revealControls();
-        if (playerState === "playing") playback.pause();
+        if (playerState === "playing") {
+            playback.pause();
+            if (samsung && !tuned.onDemand && playerState === "paused") window.OndaSamsung.player.timeShift();
+        }
         else if (playerState === "paused") playback.resume();
         else if (playerState === "error") tune(tuned, tuningList);
     }
@@ -1240,10 +1377,17 @@
             closePlayer();
             return true;
         }
-        if (desktop && tab === "ondemand" && window.OndaCatalog.back()) return true;
-        if (desktop && tab === "live" && query) {
+        if (enhanced && tab === "ondemand" && window.OndaCatalog.back()) return true;
+        if (enhanced && tab === "live" && query) {
             query = "";
             renderLibrary("live-search");
+            return true;
+        }
+        if (samsung && tab === "live" && groupScope !== null) {
+            groupScope = null;
+            limit = PAGE_SIZE;
+            elements.screen.scrollTop = 0;
+            renderLibrary("live-groups");
             return true;
         }
         if (tab !== "live" || playlistScope || groupScope !== null) {
@@ -1262,6 +1406,7 @@
     }
 
     function routeKey(event) {
+        if (samsung && window.OndaSamsung.key(event, modal, tuned, chromeVisible)) return;
         if (desktop) {
             routeDesktopKey(event);
             return;
@@ -1281,6 +1426,12 @@
             if (handleBack()) event.preventDefault();
             return;
         }
+        if (samsung && tuned && !modal && (code === 415 || code === 19 || key === "MediaPlay" || key === "MediaPause")) {
+            event.preventDefault();
+            var pauseKey = code === 19 || key === "MediaPause";
+            if (pauseKey ? playerState === "playing" : playerState === "paused") togglePlayback();
+            return;
+        }
         if (tuned && !modal && (code === 10252 || key === "MediaPlayPause")) {
             event.preventDefault();
             togglePlayback();
@@ -1293,11 +1444,17 @@
         }
         if (tuned && !modal && (direction || enter) && !chromeVisible) {
             event.preventDefault();
+            if (samsung && event.repeat) return;
             revealControls();
             restoreFocus(focusKey(), "player-channels");
             return;
         }
-        if (direction && !(editing && (direction === "left" || direction === "right"))) {
+        var horizontalEdit = editing && (direction === "left" || direction === "right");
+        if (horizontalEdit && samsung && (!event.target.value || (event.target.selectionStart === event.target.selectionEnd &&
+            (direction === "left" ? event.target.selectionStart === 0 : event.target.selectionEnd === event.target.value.length)))) {
+            horizontalEdit = false;
+        }
+        if (direction && !horizontalEdit) {
             event.preventDefault();
             if (tuned) revealControls();
             moveFocus(direction);
@@ -1366,7 +1523,7 @@
     if (desktop) elements.player.addEventListener("focusin", function () { if (!modal) revealControls(); });
     document.addEventListener("keydown", routeKey);
     if (window.tizen && window.tizen.tvinputdevice) {
-        ["MediaPlayPause", "ChannelUp", "ChannelDown"].forEach(function (key) {
+        ["MediaPlayPause", "MediaPlay", "MediaPause", "MediaRewind", "MediaFastForward", "ChannelUp", "ChannelDown"].forEach(function (key) {
             try { window.tizen.tvinputdevice.registerKey(key); } catch (error) { /* Optional remote button. */ }
         });
     }
@@ -1376,17 +1533,39 @@
         else refreshProgrammeLabels();
         if (modal && modal.kind === "switcher") refreshProgrammeLabels(elements.dialog);
         if (modal && modal.kind === "schedule") renderSchedule(focusKey());
-        if (desktop) preloadSchedules();
+        if (enhanced) preloadSchedules();
     }, 30000);
     refreshIndex();
-    if (desktop) {
-        window.OndaDesktopPlayer.configure(stored.subtitleBackground, persist);
+    if (enhanced) {
+        if (desktop) window.OndaDesktopPlayer.configure(stored.subtitleBackground, persist);
+        if (samsung) window.OndaSamsung.setup({
+            button: button, node: node, icon: library.icon, notify: notify, setModal: setModal, closeModal: closeModal,
+            live: function () {
+                playback.play(currentSource ? currentSource.channel : tuned);
+                restoreFocus("player-channels");
+            },
+            drawDialog: drawDialog, focus: restoreFocus, reveal: revealControls, hide: function () {
+                chromeVisible = false;
+                elements.player.classList.add("controls-hidden");
+            }, modal: function () { return modal; }
+        });
         library.theme(night, function (enabled) { night = enabled; persist(); });
+        if (samsung) document.querySelector(".theme-toggle").appendChild(node("span", "tv-switch"));
         elements.screen.addEventListener("scroll", preloadSchedules, { passive: true });
         elements.dialog.addEventListener("scroll", preloadSchedules, true);
     }
     renderLibrary(desktop ? null : "nav-live");
+    if (samsung) playlists.forEach(function (playlist) {
+        window.OndaSamsung.restoreLogos(playlist).then(function (changed) {
+            if (!changed) return;
+            document.querySelectorAll(".logo[data-channel]").forEach(function (tile) {
+                var channel = bySource.get(tile.dataset.channel);
+                if (channel && ownerOf(channel) === playlist) tile.replaceWith(channelLogo(channel));
+            });
+        }).catch(function () { /* Keep initials and retry on the next launch. */ });
+    });
+    if (samsung && window.OndaSamsung.storageError) notify("TV storage unavailable. Changes won’t be saved this session.");
     playlists.filter(function (playlist) {
-        return !!playlist.guideUrl && !(desktop && feed.supportsGuide(playlist));
+        return !!playlist.guideUrl && !(enhanced && feed.supportsGuide(playlist));
     }).forEach(refreshGuide);
 })();

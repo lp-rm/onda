@@ -6,6 +6,8 @@ window.OndaLibrary = function ({ node, button, channelLogo, setModal, drawDialog
         ondemand: 'M4 4h16v16H4ZM4 9h16M9 4 6 9m9-5-3 5m8-5-3 5',
         favorites: 'M12 20 4 12C-2 5 7 0 12 7c5-7 14-2 8 5Z',
         playlists: 'M3 5h17M3 11h10M3 17h7m6-4 5 3-5 3Z',
+        brand: 'M3.5 12C7 12 6.7 7.5 9.6 7.5C13 7.5 12.2 16.5 15.6 16.5C18.4 16.5 18.3 12 20.5 12',
+        filter: 'M3 6h18M6 12h12M9 18h6',
         moon: 'M20 15A9 9 0 0 1 9 4a8.6 8.6 0 1 0 11 11Z',
         groups: 'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
         search: 'M17 10a7 7 0 1 0-14 0 7 7 0 1 0 14 0ZM15 15l6 6',
@@ -53,12 +55,16 @@ window.OndaLibrary = function ({ node, button, channelLogo, setModal, drawDialog
             clearTimeout(timer);
             timer = setTimeout(() => { if (bar.isConnected) show(group, search.value); }, 100);
         };
-        searchBox.append(icon('search'), search);
-        bar.append(pick, searchBox);
+        if (window.OndaSamsung) {
+            window.OndaSamsung.liveTools(bar, pick, search, () => choose(group));
+        } else {
+            searchBox.append(icon('search'), search);
+            bar.append(pick, searchBox);
+        }
         screen.append(bar, node('section', 'live-results'));
         function choose(name) {
             group = name;
-            pick.replaceChildren(icon('groups'), node('span', '', group || 'All groups'));
+            pick.replaceChildren(icon(window.OndaSamsung ? 'filter' : 'groups'), node('span', '', group || 'All groups'));
             show(group, search.value);
         }
         choose(group);
@@ -118,7 +124,8 @@ window.OndaLibrary = function ({ node, button, channelLogo, setModal, drawDialog
             list.onscroll = () => { state.scroll = list.scrollTop; };
             draw();
             list.scrollTop = state.scroll;
-            input.focus();
+            const selected = window.OndaSamsung && list.querySelector('.group-name[aria-pressed=true]');
+            (selected || input).focus({ preventScroll: true });
         }
     }
 

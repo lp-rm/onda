@@ -1,0 +1,13 @@
+{
+  "name": "onda-tv-build",
+  "private": true,
+  "scripts": {
+    "build": "node prepare.mjs",
+    "test": "node --test test/*.test.cjs",
+    "test:ui": "node prepare.mjs && node --test test/tizen-ui.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright-core": "1.65.1"
+  }
+}
