@@ -3,6 +3,8 @@
 window.OndaLibrary = function ({ node, button, channelLogo, setModal, drawDialog, closeModal, savedGroups, persist }) {
     const paths = {
         live: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM10 9l5 3-5 3Z',
+        football: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 7l5 3.6-2 5.4H9l-2-5.4ZM12 7V2m5 8.6 4.5-1.6M15 16l2.8 4M9 16l-2.8 4M7 10.6 2.5 9',
+        refresh: 'M20 4v6h-6M20 10a8 8 0 1 0 0 5',
         ondemand: 'M4 4h16v16H4ZM4 9h16M9 4 6 9m9-5-3 5m8-5-3 5',
         favorites: 'M12 20 4 12C-2 5 7 0 12 7c5-7 14-2 8 5Z',
         playlists: 'M3 5h17M3 11h10M3 17h7m6-4 5 3-5 3Z',

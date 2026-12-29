@@ -109,7 +109,7 @@ fun OndaTheme(content: @Composable () -> Unit) {
 enum class Glyph {
     Brand, Live, Search, Heart, HeartFill, Playlist, Plus, ArrowRight, ChevronRight,
     Down, Play, Close, Link, File, Refresh, Trash, Check, More, Back, Radio, Clock,
-    Filter, Expand, Pause, Volume, Captions, Lock, Unlock, Previous, Next, Moon, Sun
+    Filter, Expand, Pause, Volume, Captions, Lock, Unlock, Previous, Next, Moon, Sun, Football
 }
 
 @Composable
@@ -168,6 +168,16 @@ fun OndaIcon(
                 Glyph.Live -> {
                     rectangle(3f, 6f, 18f, 13f)
                     figure(true) { moveTo(10f, 9f); lineTo(16f, 12.5f); lineTo(10f, 16f); close() }
+                }
+                Glyph.Football -> {
+                    circle(12f, 12f, 9.5f)
+                    figure(true) {
+                        moveTo(12f, 7f); lineTo(17f, 10.5f); lineTo(15f, 16f)
+                        lineTo(9f, 16f); lineTo(7f, 10.5f); close()
+                    }
+                    line(12f, 7f, 12f, 3f)
+                    line(7f, 10.5f, 3f, 9f); line(17f, 10.5f, 21f, 9f)
+                    line(9f, 16f, 6.5f, 19.5f); line(15f, 16f, 17.5f, 19.5f)
                 }
                 Glyph.Search -> {
                     circle(10.7f, 10.7f, 5.9f)

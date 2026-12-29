@@ -63,6 +63,7 @@ import kotlinx.coroutines.withContext
 
 enum class GuideTab(val label: String, val glyph: Glyph) {
     Live("Live TV", Glyph.Live),
+    Football("Football", Glyph.Football),
     OnDemand("On demand", Glyph.Play),
     Search("Search", Glyph.Search),
     Favorites("Favorites", Glyph.Heart),
@@ -90,6 +91,7 @@ fun GuideScreen(
     schedules: Map<String, List<Programme>> = emptyMap(),
     nowMillis: Long = System.currentTimeMillis(),
     onSchedule: (Channel) -> Unit = {},
+    footballContent: @Composable () -> Unit,
     onDemandContent: @Composable () -> Unit,
     playlistContent: @Composable () -> Unit,
 ) {
@@ -124,7 +126,7 @@ fun GuideScreen(
                 }
             }
             GuideTab.Favorites -> favoriteChannels
-            GuideTab.Playlists, GuideTab.OnDemand -> emptyList()
+            GuideTab.Playlists, GuideTab.OnDemand, GuideTab.Football -> emptyList()
         }
     }
 
@@ -140,7 +142,9 @@ fun GuideScreen(
                 SearchBox(query, channels.isNotEmpty(), selectedGroup?.let { "Search in $it" } ?: "Channel, group or number") { query = it }
             }
             tabState.SaveableStateProvider(tab.name) {
-                if (tab == GuideTab.OnDemand) {
+                if (tab == GuideTab.Football) {
+                    footballContent()
+                } else if (tab == GuideTab.OnDemand) {
                     onDemandContent()
                 } else if (tab == GuideTab.Playlists) {
                     playlistContent()
@@ -215,7 +219,7 @@ fun GuideScreen(
                                     }
                                 }
                             }
-                            GuideTab.Playlists, GuideTab.OnDemand -> Unit
+                            GuideTab.Playlists, GuideTab.OnDemand, GuideTab.Football -> Unit
                         }
                         items(visible, key = { "channel:" + it.id }) { channel ->
                             val programmes = schedules[channel.id].orEmpty()
@@ -641,16 +645,7 @@ internal fun ChannelTile(channel: Channel, modifier: Modifier, compact: Boolean 
         channel.name.split(' ', '-', '_').asSequence().filter { it.isNotBlank() }
             .take(2).map { it.first().uppercaseChar() }.joinToString("").ifBlank { "•" }
     }
-    val address = channel.logo
-    val logo by produceState(logoCache.get(address.orEmpty()), address) {
-        val cached = address?.let(logoCache::get)
-        value = cached
-        if (address != null && cached == null) {
-            value = withContext(Dispatchers.IO) { downloadLogo(address) }?.also { bitmap ->
-                logoCache.put(address, bitmap)
-            }
-        }
-    }
+    val logo = rememberLogo(channel.logo)
     val shape = RoundedCornerShape(if (compact) 9.dp else 11.dp)
     Box(
         modifier.clip(shape).background(tint.copy(alpha = .12f)).border(1.dp, tint.copy(alpha = .18f), shape),
@@ -662,6 +657,18 @@ internal fun ChannelTile(channel: Channel, modifier: Modifier, compact: Boolean 
         } else {
             Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize().padding(5.dp), contentScale = ContentScale.Fit)
         }
+    }
+}
+
+@Composable
+internal fun rememberLogo(address: String?): Bitmap? {
+    if (address == null) return null
+    return key(address) {
+        produceState(logoCache.get(address)) {
+            if (value == null) {
+                value = withContext(Dispatchers.IO) { downloadLogo(address) }?.also { logoCache.put(address, it) }
+            }
+        }.value
     }
 }
 

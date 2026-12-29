@@ -8,6 +8,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 internal object LibraryCipher {
     private const val KeyAlias = "onda.library.v1"
@@ -15,24 +16,46 @@ internal object LibraryCipher {
     private const val IvBytes = 12
     private const val TagBits = 128
     private const val Transformation = "AES/GCM/NoPadding"
-    private val header = "ONDA1\n".toByteArray(Charsets.US_ASCII)
+    private const val KeyBytes = 32
+    private const val WrappedBytes = IvBytes + KeyBytes + TagBits / 8
+    private val legacy = "ONDA1\n".toByteArray(Charsets.US_ASCII)
+    private val header = "ONDA2\n".toByteArray(Charsets.US_ASCII)
 
-    fun encrypt(data: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance(Transformation)
-        cipher.init(Cipher.ENCRYPT_MODE, key(create = true))
-        if (cipher.iv.size != IvBytes) throw GeneralSecurityException("Invalid library encryption parameters")
-        cipher.updateAAD(header)
-        return header + cipher.iv + cipher.doFinal(data)
+    // Some TV Keystores fail to reopen large GCM messages. Wrap only a fresh data key.
+    fun encrypt(data: ByteArray, wrappingKey: SecretKey = key(create = true)): ByteArray {
+        val dataKey = KeyGenerator.getInstance("AES").apply { init(KeyBytes * 8) }.generateKey()
+        return header + seal(dataKey.encoded, wrappingKey) + seal(data, dataKey)
     }
 
-    fun decrypt(data: ByteArray): ByteArray {
-        val body = header.size + IvBytes
-        if (data.size < header.size || header.indices.any { data[it] != header[it] }) return data
-        if (data.size < body + TagBits / 8) throw GeneralSecurityException("Incomplete encrypted library")
+    private fun seal(data: ByteArray, secret: SecretKey): ByteArray {
         val cipher = Cipher.getInstance(Transformation)
-        cipher.init(Cipher.DECRYPT_MODE, key(create = false), GCMParameterSpec(TagBits, data, header.size, IvBytes))
+        cipher.init(Cipher.ENCRYPT_MODE, secret)
+        if (cipher.iv.size != IvBytes) throw GeneralSecurityException("Invalid library encryption parameters")
         cipher.updateAAD(header)
-        return cipher.doFinal(data, body, data.size - body)
+        return cipher.iv + cipher.doFinal(data)
+    }
+
+    fun decrypt(data: ByteArray, wrappingKey: SecretKey? = null): ByteArray {
+        val version = data.copyOfRange(0, minOf(header.size, data.size))
+        val wrapped = when {
+            version.contentEquals(header) -> WrappedBytes
+            version.contentEquals(legacy) -> 0
+            else -> return data
+        }
+        val payload = version.size + wrapped
+        if (data.size < payload + IvBytes + TagBits / 8) throw GeneralSecurityException("Incomplete encrypted library")
+        val master = wrappingKey ?: key(create = false)
+        val secret = if (wrapped == 0) master else SecretKeySpec(
+            open(data, version.size, payload, master, version), "AES"
+        )
+        return open(data, payload, data.size, secret, version)
+    }
+
+    private fun open(data: ByteArray, start: Int, end: Int, secret: SecretKey, version: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance(Transformation)
+        cipher.init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(TagBits, data, start, IvBytes))
+        cipher.updateAAD(version)
+        return cipher.doFinal(data, start + IvBytes, end - start - IvBytes)
     }
 
     @Synchronized

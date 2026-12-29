@@ -71,7 +71,7 @@
             var nav = all.filter(function (el) { return rail.contains(el); });
             var index = nav.indexOf(active);
             if (direction === 'right') {
-                var next = grid && grid.querySelector('.channel-tune');
+                var next = grid ? grid.querySelector('.channel-tune') : page.querySelector('.football-match');
                 if (!next) next = all.find(function (el) { return page.contains(el); });
                 if (next) focus(next);
             } else if (direction !== 'left') focus(nav[index + (direction === 'up' ? -1 : 1)]);
@@ -85,6 +85,32 @@
             if (direction === 'right') { focus(tools[at + 1]); return true; }
             if (direction === 'up') return true;
             if (grid) return focus(grid.querySelector('.channel-tune'));
+            if (page.dataset.tab === 'football') { focus(page.querySelector('.football-match')); return true; }
+        }
+        if (active.classList.contains('football-match')) {
+            var other = direction === 'left' ? active.previousElementSibling : active.nextElementSibling;
+            if (direction === 'left' || direction === 'right') {
+                if (other && other.offsetTop === active.offsetTop) focus(other);
+                else if (direction === 'left') focus(current);
+                return true;
+            }
+            // League rows have one to three columns. Pick the nearest card in the adjacent row.
+            var cards = page.querySelectorAll('.football-match');
+            var step = direction === 'up' ? -1 : 1;
+            var center = active.offsetLeft + active.offsetWidth / 2;
+            var closest, distance = Infinity;
+            for (var n = Array.prototype.indexOf.call(cards, active) + step; cards[n]; n += step) {
+                var card = cards[n];
+                if (card.offsetTop === active.offsetTop) continue;
+                if (closest && card.offsetTop !== closest.offsetTop) break;
+                var delta = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
+                if (delta < distance) { closest = card; distance = delta; }
+            }
+            if (closest) {
+                focus(closest);
+                if (closest.offsetTop === cards[0].offsetTop) page.scrollTop = 0;
+            } else if (step < 0) focus(top.querySelector('[aria-pressed=true]'));
+            return true;
         }
         if (!row || !grid) return false;
         var favorites = page.dataset.tab === 'favorites';

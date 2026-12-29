@@ -31,10 +31,10 @@ Choose the operating system shown in your device settings. The same Android APK 
 
 | Platform | Version | How to install | Requirements |
 | --- | --- | --- | --- |
-| Android phones and tablets | 1.5.19 | [APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) · [Instructions](#android-phones-and-tablets) | Android 7.0 or later |
-| Android TV and Google TV | 1.5.19 | [APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) · [Instructions](#android-tv-and-google-tv) | Android 7.0 or later |
+| Android phones and tablets | 1.5.20 | [APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) · [Instructions](#android-phones-and-tablets) | Android 7.0 or later |
+| Android TV and Google TV | 1.5.20 | [APK](https://github.com/lp-rm/onda/releases/latest/download/Onda.apk) · [Instructions](#android-tv-and-google-tv) | Android 7.0 or later |
 | Windows PC | 1.5.19 | [x64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-x64.zip) · [ARM64 ZIP](https://github.com/lp-rm/onda/releases/download/windows-v1.5.19/Onda-Live-Windows-arm64.zip) · [Instructions](#windows) | 64-bit Windows 10 or 11 |
-| Samsung Tizen TV | 1.2.2 source | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
+| Samsung Tizen TV | 1.2.3 source | [Build and sign for your TV](#samsung-tizen) | Tizen 4.0 or later, generally 2018 models onward |
 | LG webOS TV | 1.1.0 source | [Build and install an IPK](#lg-webos) | webOS TV 5.x or later, generally 2020 models onward |
 
 **Updates** · Android [downloads updates automatically](#android-updates) and asks you to confirm installation. On Windows, download and extract the new ZIP. Samsung and LG use developer installs from source.
@@ -45,9 +45,10 @@ The LG package choices set the resolution of the **menus**. Video quality depend
 
 ### Features by platform
 
-| Feature | Android phone and TV | Windows | Samsung 1.2.2 | LG 1.1.0 |
+| Feature | Android phone and TV | Windows | Samsung 1.2.3 | LG 1.1.0 |
 | --- | --- | --- | --- | --- |
 | Live TV, search, favorites and program guide | Yes | Yes | Yes | Yes |
+| [Football fixtures and match channels](#football) | Yes | Source build | Yes | — |
 | Night mode, pinned groups and favorite reordering | Yes | Yes | Yes | — |
 | [Channel grouping and quality selection](#channel-quality) | Yes | Source build | Yes | — |
 | [Movies and series](#movies-and-shows), resume and watch history | Yes | Yes | Yes | — |
@@ -136,6 +137,14 @@ Open **Playlists → Add playlist** and select **Remember on this TV** to keep y
 1. Choose **Add playlist**. For **Xtream Codes**, enter the server URL, username and password. For **M3U**, paste a playlist URL or use the file picker where available. For large mixed playlists on Android, Windows and Samsung, select **Live TV only** to keep the live channels. **Refresh** reuses the filter.
 2. Browse by group or search using partial words from channel names and groups in any order. On Android, Windows and Samsung, open **Live TV → All groups** to search groups and pin favorites with the star. Reopening the group picker restores your search and position.
 3. Select a channel to play it. Open **Channels** in the player to switch channels. On Android phones, tap the full-screen button for landscape playback. On Samsung, open **Schedule** to see upcoming programs.
+
+### Football
+
+Open **Football** for today’s fixtures in local time. Choose **All**, **Live** or **Portugal**. Live games appear first within their competitions. Select a match to see channels from your playlists, ordered by Portugal, Brazil, Spain and then other countries.
+
+During playback, use **Previous** and **Next** to switch channels for the same match. On Android TV remotes without channel buttons, press **OK** to show the controls first. On Windows and Samsung, **Channels** reopens the match picker. Use **Page Up / Page Down** on Windows or **CH+ / CH−** on Samsung.
+
+Onda uses WhichChannel for fixtures and broadcasters, VSPORTS to check Portuguese listings when available, and 365Scores for club crests. It matches your playlist locally. Listings can change and a matched stream can still be offline.
 
 ### Channel quality
 
@@ -249,6 +258,8 @@ After installing the TV and desktop dependencies, run the shared tests from the 
 ```powershell
 node --test tv/test/*.test.cjs desktop/test/*.test.cjs
 npm --prefix tv run test:ui
+node desktop/build.mjs --ui-only
+node --test tv/test/football-ui.cjs
 ```
 
 The Android and Samsung demos use the [Unified Streaming live test feed](https://demo.unified-streaming.com/k8s/live/scte35.isml/.m3u8) and sample streams from the [ExoPlayer demo](https://github.com/google/ExoPlayer/blob/release-v2/demos/main/src/main/assets/media.exolist.json).

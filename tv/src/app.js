@@ -18,7 +18,10 @@
         { id: "favorites", label: "Favorites", symbol: "♡" },
         { id: "playlists", label: "Playlists", symbol: "▤" }
     ];
-    if (enhanced) tabs[1] = { id: "ondemand", label: "Movies & Shows" };
+    if (enhanced) {
+        tabs[1] = { id: "ondemand", label: "Movies & Shows" };
+        tabs.splice(1, 0, { id: "football", label: "Football" });
+    }
     var elements = {};
     ["library", "navigation", "screen", "add-playlist", "player", "player-chrome", "video", "avplay",
         "player-name", "player-current", "player-status", "player-back", "player-favorite", "player-guide",
@@ -64,6 +67,9 @@
     var browserPreview = !window.webapis && !window.PalmSystem && !/webos|netcast/i.test(navigator.userAgent);
     var library = enhanced && window.OndaLibrary({ node: node, button: button, channelLogo: channelLogo,
         setModal: setModal, drawDialog: drawDialog, closeModal: closeModal, savedGroups: savedGroups, persist: persist });
+    var football = enhanced && window.OndaFootball({ node: node, button: button, icon: library.icon, channelLogo: channelLogo,
+        setModal: setModal, drawDialog: drawDialog, closeModal: closeModal, restoreFocus: restoreFocus, tune: tune,
+        channels: function () { return channels; }, desktop: desktop });
     var guideTimer;
 
     var playback = window.OndaPlayback.create({
@@ -319,6 +325,7 @@
     function preloadSchedules() {
         clearTimeout(guideTimer);
         guideTimer = setTimeout(function () {
+            if (tab === "football") return;
             if (tuned) requestSchedule(tuned);
             if (modal && modal.kind === "schedule") return;
             var root = modal ? elements.dialog : elements.screen;
@@ -389,6 +396,7 @@
         var oldScroll = screen.scrollTop;
         screen.textContent = "";
         if (tab === "live") renderLive(screen);
+        else if (enhanced && tab === "football") football.render(screen);
         else if (enhanced && tab === "ondemand") window.OndaCatalog.render(screen, playlists, {
             play: function (channel) { tune(channel, []); }, addPlaylist: openImport, notify: notify
         });
@@ -1168,6 +1176,7 @@
     }
 
     function openSwitcher() {
+        if (tab === "football") return football.switcher(tuningList, tuned);
         var operation = setModal("switcher");
         operation.query = "";
         operation.limit = PAGE_SIZE;
@@ -1208,12 +1217,12 @@
             recent = [channel].concat(recent.filter(function (entry) { return entry.id !== channel.id; })).slice(0, 8);
             if (enhanced) {
                 stored.recent = recent.map(function (entry) { return entry.id; });
-                requestSchedule(channel);
+                if (tab !== "football") requestSchedule(channel);
             }
         }
         if (enhanced) {
             ["previous", "next", "player-favorite", "player-guide", "player-channels"].forEach(function (id) {
-                elements[id].hidden = !!channel.onDemand;
+                elements[id].hidden = !!channel.onDemand || (tab === "football" && id === "player-guide");
             });
             elements.player.querySelector(".player-on-air").hidden = !!channel.onDemand;
             elements.player.classList.toggle("on-demand", !!channel.onDemand);
@@ -1291,8 +1300,9 @@
 
     function refreshPlayer() {
         if (!tuned) return;
-        var entries = nowAndNext(tuned, Date.now());
+        var entries = tab === "football" ? {} : nowAndNext(tuned, Date.now());
         var description = [];
+        if (tab === "football") description.push(football.title());
         if (entries.current) description.push("Now · " + entries.current.title);
         if (entries.next) description.push("Next · " + entries.next.title);
         elements["player-name"].textContent = tuned.name;
@@ -1503,9 +1513,10 @@
             (key === " " && !activatesControl)) {
             event.preventDefault();
             togglePlayback();
-        } else if (key === "ChannelUp" || key === "ChannelDown") {
+        } else if (key === "ChannelUp" || key === "ChannelDown" ||
+            (tab === "football" && (key === "PageUp" || key === "PageDown"))) {
             event.preventDefault();
-            adjacentChannel(key === "ChannelUp" ? 1 : -1);
+            adjacentChannel(key === "ChannelUp" || key === "PageUp" ? 1 : -1);
         }
     }
 
@@ -1530,6 +1541,7 @@
     window.addEventListener("pagehide", function () { if (tuned) playback.stop(); });
     setInterval(function () {
         if (tuned) refreshPlayer();
+        else if (tab === "football" && !modal && !document.hidden) football.refresh();
         else refreshProgrammeLabels();
         if (modal && modal.kind === "switcher") refreshProgrammeLabels(elements.dialog);
         if (modal && modal.kind === "schedule") renderSchedule(focusKey());

@@ -161,7 +161,7 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
     val onDemandSources = remember(snapshot.playlists) {
         snapshot.playlists.mapNotNull { playlist -> XtreamOnDemand.from(playlist)?.let { playlist to it } }
     }
-    val visibleChannels = if ((tab == GuideTab.Live || tab == GuideTab.Search) && selectedPlaylist != null) {
+    val visibleChannels = if ((tab == GuideTab.Live || tab == GuideTab.Search || tab == GuideTab.Football) && selectedPlaylist != null) {
         selectedPlaylist.channels
     } else {
         channels
@@ -217,7 +217,7 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
                 onTune = { model.tune(it, model.tuningList) },
                 favoriteActions = favoriteActions,
                 onBack = model::closePlayer,
-                schedules = allSchedules,
+                schedules = if (tab == GuideTab.Football) emptyMap() else allSchedules,
                 nowMillis = nowMillis,
                 onSchedule = { scheduleChannelId = it.id },
             )
@@ -246,6 +246,10 @@ private fun OndaApp(model: LibraryViewModel, phonePictureInPicture: PhonePicture
                     schedules = allSchedules,
                     nowMillis = nowMillis,
                     onSchedule = { scheduleChannelId = it.id },
+                    footballContent = {
+                        FootballScreen(visibleChannels, nowMillis, lifecycleState.isAtLeast(Lifecycle.State.RESUMED),
+                            television = false, onTune = model::tune)
+                    },
                     onDemandContent = {
                         val sources = remember(onDemandSources, playlistId) {
                             onDemandSources.sortedByDescending { it.first.id == playlistId }

@@ -357,20 +357,17 @@ internal fun PlayerScreen(
                             modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp), onClick = ::rotate)
                     }
 
-                    when {
-                        status.error != null -> StreamError(status.error, playback::retry, onDemand,
-                            Modifier.align(Alignment.Center), compact = !landscape)
-                        status.loading -> LoadingStream(onDemand, Modifier.align(Alignment.Center))
-                        else -> TransportButtons(
-                            status, onDemand, previous?.let { { tune(it) } }, next?.let { { tune(it) } },
-                            onSkip = { delta ->
-                                playback.seek((playback.player.currentPosition + delta).coerceIn(0, status.duration))
-                                interact()
-                            },
-                            onToggle = { playback.toggle(); interact() },
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
+                    TransportButtons(
+                        status, onDemand, previous?.let { { tune(it) } }, next?.let { { tune(it) } },
+                        onSkip = { delta ->
+                            playback.seek((playback.player.currentPosition + delta).coerceIn(0, status.duration))
+                            interact()
+                        },
+                        onToggle = { playback.toggle(); interact() },
+                        onRetry = playback::retry,
+                        compact = !landscape,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
 
                     if (landscape) {
                         Column(
@@ -511,17 +508,24 @@ private fun TransportButtons(
     onNext: (() -> Unit)?,
     onSkip: (Long) -> Unit,
     onToggle: () -> Unit,
+    onRetry: () -> Unit,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    if (status.error != null) {
+        StreamError(status.error, onRetry, onDemand, modifier, compact, onPrevious, onNext)
+        return
+    }
     val replay = onDemand && status.ended
+    val skip = onDemand && status.seekable && !status.loading
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(25.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!onDemand) {
             PlayerIconButton(Glyph.Previous, "Previous channel", glass = true, enabled = onPrevious != null,
                 onClick = { onPrevious?.invoke() })
-        } else if (status.seekable) {
+        } else if (skip) {
             SkipButton("−5s", "Rewind 5 seconds") { onSkip(-OnDemandStepMs) }
         }
-        Box(
+        if (status.loading) LoadingStream(onDemand) else Box(
             Modifier.size(70.dp).clip(CircleShape).background(PlayerInk)
                 .clickable(role = Role.Button, onClick = onToggle)
                 .semantics { contentDescription = if (replay) "Replay" else if (status.playing) "Pause" else "Play" },
@@ -533,7 +537,7 @@ private fun TransportButtons(
         if (!onDemand) {
             PlayerIconButton(Glyph.Next, "Next channel", glass = true, enabled = onNext != null,
                 onClick = { onNext?.invoke() })
-        } else if (status.seekable) {
+        } else if (skip) {
             SkipButton("+5s", "Forward 5 seconds") { onSkip(OnDemandStepMs) }
         }
     }
@@ -560,13 +564,20 @@ private fun LoadingStream(onDemand: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StreamError(message: String, retry: () -> Unit, onDemand: Boolean, modifier: Modifier = Modifier, compact: Boolean) {
+private fun StreamError(
+    message: String, retry: () -> Unit, onDemand: Boolean, modifier: Modifier, compact: Boolean,
+    onPrevious: (() -> Unit)?, onNext: (() -> Unit)?,
+) {
     Column(modifier.widthIn(max = 290.dp).padding(horizontal = 15.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 9.dp)) {
         Text(if (onDemand) "Video unavailable" else "Channel unavailable", color = PlayerInk, fontSize = if (compact) 19.sp else 24.sp,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(message, color = PlayerInk.copy(alpha = .72f), fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
-        PlayerAction(Glyph.Refresh, "Try again", filled = true, onClick = retry)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onPrevious != null) PlayerIconButton(Glyph.Previous, "Previous channel", glass = true, onClick = onPrevious)
+            PlayerAction(Glyph.Refresh, "Try again", filled = true, onClick = retry)
+            if (onNext != null) PlayerIconButton(Glyph.Next, "Next channel", glass = true, onClick = onNext)
+        }
     }
 }
 

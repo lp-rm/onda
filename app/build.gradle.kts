@@ -12,8 +12,8 @@ android {
         applicationId = "com.ondalive.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 35
-        versionName = "1.5.19"
+        versionCode = 36
+        versionName = "1.5.20"
         val repo = providers.gradleProperty("ondaUpdatesRepo").getOrElse("lp-rm/onda")
         require(Regex("[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}").matches(repo))
         buildConfigField("String", "UPDATES_REPO", "\"$repo\"")
@@ -32,6 +32,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -42,6 +43,8 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    implementation("org.jsoup:jsoup:1.24.1")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.compose.foundation:foundation:1.7.8")
     implementation("androidx.compose.material3:material3:1.3.1")

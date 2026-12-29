@@ -71,7 +71,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 private enum class TvPage(val label: String, val glyph: Glyph) {
-    Live("Live TV", Glyph.Live), OnDemand("Movies & Shows", Glyph.Play), Favorites("Favorites", Glyph.Heart),
+    Live("Live TV", Glyph.Live), Football("Football", Glyph.Football),
+    OnDemand("Movies & Shows", Glyph.Play), Favorites("Favorites", Glyph.Heart),
     Playlists("Playlists", Glyph.Playlist), Search("Search", Glyph.Search), // Restored from older versions.
 }
 
@@ -121,7 +122,7 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
                 (group == null || it.group == group) && (searchTerms.isEmpty() || channelSearch.matches(it, searchTerms))
             }
             TvPage.Favorites -> favoriteChannels
-            TvPage.Playlists, TvPage.OnDemand, TvPage.Search -> emptyList()
+            TvPage.Playlists, TvPage.OnDemand, TvPage.Search, TvPage.Football -> emptyList()
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -169,7 +170,7 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
 
     Box(Modifier.fillMaxSize().background(if (tuned == null) Sand else PlayerBackground)) {
         if (tuned != null) {
-            if (active && page != TvPage.OnDemand && tuned.id !in schedules) {
+            if (active && page != TvPage.OnDemand && page != TvPage.Football && tuned.id !in schedules) {
                 LaunchedEffect(channelGuide, tuned.id, now) {
                     channelGuide.load(listOf(tuned), System.currentTimeMillis())
                 }
@@ -178,7 +179,7 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
                 channel = tuned,
                 channels = model.tuningList,
                 favorites = snapshot.favorites,
-                schedule = schedules[tuned.id] ?: channelGuide[tuned],
+                schedule = if (page == TvPage.Football) emptyList() else schedules[tuned.id] ?: channelGuide[tuned],
                 now = now,
                 active = active,
                 onDemand = page == TvPage.OnDemand,
@@ -227,6 +228,11 @@ internal fun AndroidTvApp(model: LibraryViewModel) {
                 onFullGuide = model::loadFullGuide,
                 onReorder = model::reorderFavorites,
                 onDemo = model::addDemo,
+                footballContent = {
+                    browserState.SaveableStateProvider("football") {
+                        FootballScreen(source, now, active, television = true, onTune = model::tune)
+                    }
+                },
                 onDemandContent = {
                     browserState.SaveableStateProvider("movies-and-shows") {
                         TvOnDemand(onDemandSources, snapshot.watched, model::playTitle)
@@ -304,6 +310,7 @@ private fun TvBrowser(
     onFullGuide: (Playlist) -> Unit,
     onReorder: (List<String>) -> Unit,
     onDemo: () -> Unit,
+    footballContent: @Composable () -> Unit,
     onDemandContent: @Composable () -> Unit,
     onTune: (Channel) -> Unit,
     favoriteActions: FavoriteActions,
@@ -398,7 +405,7 @@ private fun TvBrowser(
         }
 
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            if (page != TvPage.Football) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(page.label, color = Ink, fontSize = 39.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.4).sp)
@@ -429,11 +436,12 @@ private fun TvBrowser(
                     TvPage.Favorites -> if (channels.size > 1) {
                         TvAction("Reorder", Glyph.Playlist) { reordering = true }
                     }
-                    TvPage.OnDemand, TvPage.Search -> Unit
+                    TvPage.OnDemand, TvPage.Search, TvPage.Football -> Unit
                 }
             }
             when {
                 loading -> CircularProgressIndicator(Modifier.padding(24.dp).size(38.dp), color = Teal)
+                page == TvPage.Football -> footballContent()
                 page == TvPage.OnDemand -> onDemandContent()
                 page == TvPage.Playlists -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(playlists, key = Playlist::id) { item ->

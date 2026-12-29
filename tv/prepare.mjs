@@ -27,13 +27,14 @@ for (const platform of ["webos", "webos-hd", "tizen"]) {
         // Tizen 4 ships Chromium 56. Compile shared modules only for Samsung.
         const { transform } = await import("esbuild");
         const desktop = join(workspace, "desktop");
-        const scripts = ["watch", "feed", "catalog", "library"];
+        const scripts = ["watch", "feed", "catalog", "library", "football-channels", "football-data", "football"];
         for (const name of scripts) {
             const src = await readFile(join(desktop, name + ".js"), "utf8");
             const result = await transform(src, { target: "chrome56", charset: "utf8" });
             await writeFile(join(destination, name + ".js"), result.code);
         }
         await copyFile(join(desktop, "catalog.css"), join(destination, "catalog.css"));
+        await copyFile(join(desktop, "football.css"), join(destination, "football.css"));
         await copyFile(join(tv, "src", "quality.js"), join(destination, "quality.js"));
         for (const file of ["network.js", "platform.js", "remote.js", "player.js", "samsung.css"]) {
             await copyFile(join(tv, "tizen", file), join(destination, file));
@@ -41,7 +42,7 @@ for (const platform of ["webos", "webos-hd", "tizen"]) {
         const tizenPage = page.replace('    <script src="app.js"></script>',
             [...scripts, "quality", "remote", "player", "app"].map(name => '    <script src="' + name + '.js"></script>').join("\n"));
         await writeFile(indexPath, tizenPage.replace(
-            closingHead, () => '    <script src="$WEBAPIS/webapis/webapis.js"></script>\n    <script src="network.js"></script>\n    <script src="platform.js"></script>\n    <link rel="stylesheet" href="catalog.css">\n    <link rel="stylesheet" href="samsung.css">\n</head>',
+            closingHead, () => '    <script src="$WEBAPIS/webapis/webapis.js"></script>\n    <script src="network.js"></script>\n    <script src="platform.js"></script>\n    <link rel="stylesheet" href="catalog.css">\n    <link rel="stylesheet" href="samsung.css">\n    <link rel="stylesheet" href="football.css">\n</head>',
         ));
     } else {
         const info = JSON.parse(await readFile(join(tv, "webos", "appinfo.json"), "utf8"));
